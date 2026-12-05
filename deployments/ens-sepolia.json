@@ -1,0 +1,11 @@
+{
+  "parentName": "getbouncer.eth",
+  "guestParent": "team.getbouncer.eth",
+  "agentName": "ap.getbouncer.eth",
+  "resolver": "0xe0492676539Ed7b8253B2BF995A6AE08f6B753f8",
+  "parentSubregistry": "0x4bfF6b7AC882cd4eb1D02FA47EbfC2C25fffC14a",
+  "guestSubregistry": "0x3E8363b7448C961F9161eDF4AfC5Dd142d23c45d",
+  "universalResolver": "0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe",
+  "lookalikeDemoName": "alice-team.eth",
+  "decoyAddress": "0x74961f1123599D386A030D791Bc3832be42baB22"
+}
