@@ -1,0 +1,26 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+out/
+cache/
+broadcast/
+.DS_Store
+
+# local notes and browser artifacts
+notes/
+.playwright-mcp/
+
+# personal Claude Code settings
+.claude/settings.local.json
+
+# build and tool output
+.next/
+contracts/out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+.turbo/
+*.log

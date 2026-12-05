@@ -1,0 +1,15 @@
+{
+  "name": "@bouncer/contracts",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "forge build",
+    "test": "forge test -vv",
+    "fmt": "forge fmt"
+  },
+  "devDependencies": {
+    "@bloxchain/contracts": "2.0.0",
+    "@openzeppelin/contracts": "5.6.1",
+    "@openzeppelin/contracts-upgradeable": "5.6.1"
+  }
+}

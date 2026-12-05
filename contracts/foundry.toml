@@ -1,0 +1,36 @@
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out"
+libs = ["lib", "node_modules"]
+# Bloxchain 2.0.0 pins `pragma solidity 0.8.35`; our contracts use the same compiler.
+solc_version = "0.8.35"
+evm_version = "prague"
+optimizer = true
+optimizer_runs = 200
+# Bloxchain 2.0.0 sources only compile with the IR pipeline (stack too deep otherwise).
+via_ir = true
+# Link the governance engine to Bloxchain's official Sepolia deployments (catalog createx-v1.1.0,
+# node_modules/@bloxchain/contracts/official-deployed-addresses.json), so BouncerAccount runs their deployed code.
+libraries = [
+  "node_modules/@bloxchain/contracts/core/lib/EngineBlox.sol:EngineBlox:0x3500b5a7b73d691b32cec7bb7346dc16e78808a3",
+  "node_modules/@bloxchain/contracts/core/security/lib/definitions/SecureOwnableDefinitions.sol:SecureOwnableDefinitions:0x45daf8a1ad56f9d6095df38e562dddcdbc2652e7",
+  "node_modules/@bloxchain/contracts/core/access/lib/definitions/RuntimeRBACDefinitions.sol:RuntimeRBACDefinitions:0xebf95ea80e5a5576f49b1458babbe5694e01c895",
+  "node_modules/@bloxchain/contracts/core/execution/lib/definitions/GuardControllerDefinitions.sol:GuardControllerDefinitions:0xc3978841885f8c6f7b408b7264c63842d66d0b2c",
+]
+remappings = [
+  "forge-std/=lib/forge-std/src/",
+  "@bloxchain/contracts/=node_modules/@bloxchain/contracts/",
+  "@openzeppelin/contracts/=node_modules/@openzeppelin/contracts/",
+  "@openzeppelin/contracts-upgradeable/=node_modules/@openzeppelin/contracts-upgradeable/",
+]
+
+# Deploy scripts write chain addresses here; the app reads them (no hand-copied addresses).
+fs_permissions = [{ access = "read-write", path = "../deployments" }]
+
+[rpc_endpoints]
+sepolia = "${SEPOLIA_RPC_URL}"
+
+[fmt]
+line_length = 110
