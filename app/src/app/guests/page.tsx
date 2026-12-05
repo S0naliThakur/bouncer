@@ -1,0 +1,66 @@
+import { AddressLink } from "@/components/payment/explorer-links";
+import { Check as CheckStatus } from "@/components/ui/badge";
+import { Check, Cross } from "@/components/ui/icons";
+import { PageHeader } from "@/components/ui/page-header";
+import { Cell, DataTable, Row, type Column } from "@/components/ui/table";
+import { copy } from "@/content/copy";
+import { chain, ensConfig } from "@/server/config";
+import { guestTable } from "@/server/directory";
+
+export const dynamic = "force-dynamic";
+
+const t = copy.guests;
+
+const columns: Column[] = [
+  { key: "guest", label: t.columns.guest },
+  { key: "address", label: t.columns.address, secondary: true },
+  { key: "ens", label: t.columns.ens, secondary: true },
+  { key: "allowlist", label: t.columns.allowlist },
+  { key: "limit", label: t.columns.limit, align: "end" },
+  { key: "paidIn", label: t.columns.paidIn, secondary: true },
+];
+
+function YesNo({ ok, yes, no }: { ok: boolean; yes: string; no: string }) {
+  return (
+    <CheckStatus ok={ok} icon={ok ? <Check /> : <Cross />}>
+      {ok ? yes : no}
+    </CheckStatus>
+  );
+}
+
+export default async function Guests() {
+  const rows = await guestTable();
+  const drift = rows.filter((r) => r.inEns !== r.allowlisted).length;
+  return (
+    <>
+      <PageHeader title={t.title} description={t.description(ensConfig.guestParent)} />
+      <div className="space-y-3">
+        <DataTable columns={columns} empty={t.empty}>
+          {rows.map((r) => (
+            <Row key={r.address}>
+              <Cell className="font-medium">{r.name ?? <span className="text-ink-3">{t.noName}</span>}</Cell>
+              <Cell secondary>
+                <AddressLink address={r.address} />
+              </Cell>
+              <Cell secondary>
+                <YesNo ok={r.inEns} yes={t.listed} no={t.missing} />
+              </Cell>
+              <Cell>
+                <YesNo ok={r.allowlisted} yes={t.allowed} no={t.notAllowed} />
+              </Cell>
+              <Cell align="end" numeric>
+                {r.autoLimitUsd ? t.autoLimit(r.autoLimitUsd) : "—"}
+              </Cell>
+              <Cell muted secondary>
+                {r.paidIn}
+              </Cell>
+            </Row>
+          ))}
+        </DataTable>
+        <p className="text-caption text-ink-3">
+          {drift === 0 ? t.inSync : t.drift(drift)} {t.treasury} <AddressLink address={chain.account} /> · {t.sources}
+        </p>
+      </div>
+    </>
+  );
+}
