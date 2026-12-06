@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { isAddress, type Address } from "viem";
 import { useConnection, useSignTypedData, useSwitchChain } from "wagmi";
 import { sepolia } from "wagmi/chains";
@@ -11,13 +11,34 @@ import { api } from "@/lib/routes";
 import { memberInput } from "@/lib/settings";
 import type { FamilySettings } from "@/server/families";
 import { walletError } from "../owner/wallet-errors";
+import { Check as CheckStatus } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Input, Label } from "../ui/field";
+import { Check } from "../ui/icons";
 import { Notice } from "../ui/notice";
 import { Panel } from "../ui/panel";
 import { stepTypedData, type PreparedStep } from "./sign-step";
 
 const t = copy.family;
+
+/*
+ * Addresses this page has put on the allowlist. The server confirmed each from the transaction receipt, but the page
+ * re-reads the allowlist from an RPC node that may not have the block yet, so the row would still offer "allow".
+ */
+const confirmedAllowed = new Set<string>();
+const allowedListeners = new Set<() => void>();
+function markAllowed(address: Address) {
+  confirmedAllowed.add(address.toLowerCase());
+  allowedListeners.forEach((l) => l());
+}
+function subscribeAllowed(l: () => void) {
+  allowedListeners.add(l);
+  return () => void allowedListeners.delete(l);
+}
+function useConfirmedAllowed(address: Address) {
+  const key = address.toLowerCase();
+  return useSyncExternalStore(subscribeAllowed, () => confirmedAllowed.has(key), () => false);
+}
 
 /** Signs and submits the allowlist step for `address`; shared by the add form and the guest list's "allow" button. */
 function useAllow(account: Address) {
@@ -38,6 +59,7 @@ function useAllow(account: Address) {
       body: JSON.stringify({ address, metaTx: step.metaTx, signature }),
     });
     if (!res.ok) await throwApiError(res, t.addFailed);
+    markAllowed(address);
   };
 }
 
@@ -134,6 +156,12 @@ export function AllowButton({ account, address }: { account: Address; address: A
   const allow = useAllow(account);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  if (useConfirmedAllowed(address))
+    return (
+      <CheckStatus ok icon={<Check />}>
+        {copy.guests.allowed}
+      </CheckStatus>
+    );
   return (
     <span className="inline-flex flex-col items-start gap-1">
       <Button
