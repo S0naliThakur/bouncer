@@ -24,7 +24,7 @@ import {BouncerPolicy} from "./lib/BouncerPolicy.sol";
 ///         2. the governed account (`BouncerAccount`) and `Settlement`;
 ///         3. the account's guard and role configuration from `BouncerPolicy` (owner-signed, broadcaster-submitted);
 ///         4. the one-time bounded allowance for `Settlement`, after which `approve` is closed again.
-/// @dev The fork test `test/fork/DeployBouncer.fork.t.sol` runs this exact `deploy` function.
+/// @dev The fork test `test/fork/BouncerAccount.fork.t.sol` runs this exact `deploy` function.
 ///      Run: `forge script script/DeployBouncer.s.sol --rpc-url sepolia --broadcast` (keys from the environment).
 contract DeployBouncer is Script {
     // Uniswap v3 on Sepolia (official deployments.json).
