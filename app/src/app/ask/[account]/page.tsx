@@ -4,7 +4,7 @@ import { AddressLink } from "@/components/payment/explorer-links";
 import { TryConsole } from "@/components/payment/try-console";
 import { PageHeader } from "@/components/ui/page-header";
 import { copy } from "@/content/copy";
-import { familyForAccount } from "@/server/families";
+import { findFamily } from "@/server/families";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,7 @@ const t = copy.ask;
 export default async function Ask({ params }: { params: Promise<{ account: string }> }) {
   const { account } = await params;
   if (!isAddress(account)) notFound();
-  const family = await familyForAccount(account as Address);
+  const family = await findFamily({ account: account as Address });
   if (!family) notFound();
   return (
     <>

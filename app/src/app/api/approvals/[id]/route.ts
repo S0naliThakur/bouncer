@@ -5,7 +5,8 @@ import { reviveMetaTx } from "@/lib/approval-typed-data";
 import { toJsonSafe } from "@/lib/json";
 import { json, problem } from "@/server/http";
 import { db } from "@/server/db/client";
-import { approveByOwner, familyFor } from "@/server/pipeline";
+import { familyOfPayment } from "@/server/families";
+import { approveByOwner } from "@/server/pipeline";
 import { currentFamily } from "@/server/session";
 import { getPayment } from "@/server/queries";
 import { unsignedApproval } from "@/server/treasury";
@@ -21,7 +22,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const p = await getPayment(id);
   if (!p) return problem(404, copy.api.noSuchPayment);
   if (p.state !== "AWAITING_OWNER" || !p.bloxTxId) return problem(409, copy.api.notAwaiting);
-  const family = await familyFor(db(), p.familyId);
+  const family = await familyOfPayment(p.familyId, db());
   const me = await currentFamily();
   if (!me || !isAddressEqual(me.guardian, family.guardian)) return problem(403, copy.approval.notOwner);
   const mt = await unsignedApproval(BigInt(p.bloxTxId), family.guardian, family);

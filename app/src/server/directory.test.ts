@@ -9,6 +9,7 @@ const guardian = "0x00000000000000000000000000000000000000A1";
 vi.mock("./family", () => ({ demoFamily: () => ({ id: null, account: guardian, settlement: guardian, guardian }) }));
 
 const { resolvePayee, guestTerms } = await import("./directory");
+const { demoFamily } = await import("./family");
 
 function revert() {
   return new ContractFunctionExecutionError(
@@ -24,13 +25,13 @@ describe("resolvePayee error handling", () => {
 
   it("treats a resolver revert as a name that does not resolve", async () => {
     readContract.mockRejectedValue(revert());
-    const r = await resolvePayee("nobody.eth");
+    const r = await resolvePayee("nobody.eth", demoFamily());
     expect(r).toEqual({ ok: false, reason: "nobody.eth does not resolve to an address" });
   });
 
   it("rethrows RPC failures so the pipeline retries instead of refusing a real guest", async () => {
     readContract.mockRejectedValue(new HttpRequestError({ url: "https://rpc.example", status: 429 }));
-    await expect(resolvePayee("alice.team.getbouncer.eth")).rejects.toThrow(HttpRequestError);
+    await expect(resolvePayee("alice.team.getbouncer.eth", demoFamily())).rejects.toThrow(HttpRequestError);
   });
 });
 

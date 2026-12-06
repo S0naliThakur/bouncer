@@ -4,6 +4,7 @@ import { hashTypedData, type Address } from "viem";
 import { approvalTypedData } from "@/lib/approval-typed-data";
 import { chain } from "./config";
 import { resolvePayee } from "./directory";
+import { demoFamily } from "./family";
 import {
   addPayeeStep,
   deployFamilyContracts,
@@ -66,7 +67,7 @@ describe.skipIf(!live || !spend)("self-serve family end to end on Sepolia", { ti
     expect(r.payee.payoutToken).toBe(chain.mEURC);
     expect(r.payee.autoLimitUnits).toBe(75_000_000n);
     // The demo family neither lists this person nor would take terms from their name.
-    const demo = await resolvePayee(name);
+    const demo = await resolvePayee(name, demoFamily());
     expect(demo.ok && demo.payee.allowlisted).toBe(false);
     expect(demo.ok && demo.payee.autoLimitUnits).toBe(null);
   });

@@ -72,7 +72,7 @@ const ofFamily = (familyId: string | null) => (familyId ? eq(payments.familyId, 
 export async function paymentsPage(
   pageSize: number,
   before: string | null,
-  familyId: string | null = null,
+  familyId: string | null,
 ): Promise<{ rows: PaymentView[]; hasOlder: boolean }> {
   const cursor =
     before && isPaymentId(before)

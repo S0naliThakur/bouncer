@@ -4,6 +4,7 @@ import { bouncerAccountAbi } from "./abi/bouncerAccount";
 import { chain, ensConfig } from "./config";
 import { publicClient, signerAccount } from "./chain";
 import { readData, readRecords, readText } from "./directory";
+import { demoFamily } from "./family";
 import { payeeAllowlist } from "./treasury";
 
 export type OwnedAccount = { address: Address; verified: boolean; expiresAt: string | null; problem: string | null };
@@ -59,7 +60,7 @@ export async function agentProfile(): Promise<AgentProfile> {
     enforced: {
       roles: roles.map((r) => (r === apAgent ? "AP_AGENT" : r)),
       roleIsSoleHolder: holders.length === 1 && isAddressEqual(holders[0]!, agentKey),
-      allowlistSize: (await payeeAllowlist()).length,
+      allowlistSize: (await payeeAllowlist(demoFamily())).length,
       treasury: chain.account,
     },
   };

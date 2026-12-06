@@ -10,6 +10,7 @@ import { db } from "./db/client";
 import { payments } from "./db/schema";
 import { advance, approveByOwner } from "./pipeline";
 import { unsignedApproval } from "./treasury";
+import { demoFamily } from "./family";
 
 // Approves the held public payment with the OWNER key, through the same path the Approve button uses.
 // Opt in with RUN_OWNER_APPROVAL=1 (it spends testnet gas and settles a real testnet payment).
@@ -24,7 +25,7 @@ describe.skipIf(!live)("owner approval on Sepolia", { timeout: 300_000 }, () => 
     const policy = privateKeyToAccount(process.env.POLICY_PRIVATE_KEY as `0x${string}`);
 
     // What the browser receives over HTTP, and sends back.
-    const mt = reviveMetaTx(toJsonSafe(await unsignedApproval(row!.bloxTxId!, owner.address)));
+    const mt = reviveMetaTx(toJsonSafe(await unsignedApproval(row!.bloxTxId!, owner.address, demoFamily())));
     const typed = approvalTypedData(mt, chain.id, chain.account);
 
     const wrong = await approveByOwner(row!.id, mt, await policy.signTypedData(typed));

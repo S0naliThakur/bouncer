@@ -4,13 +4,13 @@ import { reviveMetaTx } from "@/lib/approval-typed-data";
 import { toJsonSafe } from "@/lib/json";
 import { prepareAllowStep, submitAllowStep } from "@/server/families";
 import { json, problem } from "@/server/http";
-import { currentFamily } from "@/server/session";
+import { ownFamily } from "@/server/session";
 
 export const maxDuration = 60;
 
 /** GET ?address=: the allowlist step for a person, for the guardian's wallet to sign. */
 export async function GET(req: Request) {
-  const family = await currentFamily();
+  const family = await ownFamily();
   if (!family) return problem(401, "Sign in as a guardian whose family is set up.");
   const address = new URL(req.url).searchParams.get("address") ?? "";
   if (!isAddress(address)) return problem(400, "Not an address.");
@@ -25,7 +25,7 @@ const body = z.object({
 
 /** POST: the guardian's signature adding the person to the account's allowlist. */
 export async function POST(req: Request) {
-  const family = await currentFamily();
+  const family = await ownFamily();
   if (!family) return problem(401, "Sign in as a guardian whose family is set up.");
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return problem(400, "That is not a signed allowlist step.");

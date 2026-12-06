@@ -19,7 +19,7 @@ import { parseUsdAmount } from "@/lib/policy";
 import { resolverRecordsAbi, universalResolverAbi, userRegistryEventsAbi } from "./abi/external";
 import { caches, chain, ensConfig } from "./config";
 import { publicClient } from "./chain";
-import { demoFamily, type Family } from "./family";
+import type { Family } from "./family";
 import { payeeAllowlist } from "./treasury";
 
 /**
@@ -46,7 +46,7 @@ export type Payee = {
 
 export type Resolution = { ok: true; payee: Payee } | { ok: false; reason: string };
 
-export async function resolvePayee(ref: string, f: Family = demoFamily()): Promise<Resolution> {
+export async function resolvePayee(ref: string, f: Family): Promise<Resolution> {
   const trimmed = ref.trim();
   const allowlist = new Set((await payeeAllowlist(f)).map((a) => a.toLowerCase()));
 
@@ -177,7 +177,7 @@ const guestCache = new Map<string, { at: number; guests: Guest[] }>();
  * minus unregistered ones, each resolved to its current address. Every family shares the parent name, so the
  * registered owner is what separates them. Cached for 30s: it is for display and for matching raw addresses.
  */
-export async function listGuests(guardian: Address = demoFamily().guardian): Promise<Guest[]> {
+export async function listGuests(guardian: Address): Promise<Guest[]> {
   const key = guardian.toLowerCase();
   const cached = guestCache.get(key);
   if (cached && Date.now() - cached.at < caches.guestListMs) return cached.guests;
@@ -242,7 +242,7 @@ export type GuestRow = {
  * The guest list from both sides: names under the guest parent in ENS, and the treasury's on-chain allowlist.
  * A row on only one side is drift, shown rather than hidden: the chain only ever pays the allowlist.
  */
-export async function guestTable(f: Family = demoFamily()): Promise<GuestRow[]> {
+export async function guestTable(f: Family): Promise<GuestRow[]> {
   const [guests, allowlist] = await Promise.all([listGuests(f.guardian), payeeAllowlist(f)]);
   const listed = new Set(allowlist.map((a) => a.toLowerCase()));
   const rows: GuestRow[] = guests.map((g) => ({

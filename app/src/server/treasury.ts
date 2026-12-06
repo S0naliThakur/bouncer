@@ -21,7 +21,7 @@ import { bouncerAccountAbi } from "./abi/bouncerAccount";
 import { settlementAbi } from "./abi/settlement";
 import { gas } from "./config";
 import { publicClient, signerAccount, walletClient } from "./chain";
-import { demoFamily, type Family } from "./family";
+import type { Family } from "./family";
 
 /**
  * The only module that talks to the Bloxchain governed account. Mirrors the flow proven by the Foundry fork tests
@@ -55,7 +55,7 @@ export type SentRequest = { hash: Hash; predictedRefusal: DecodedRevert | null }
  * not reliably serve calls at past blocks), then sends with a fixed gas limit so a refused request is still mined
  * and visible on the explorer. Returns without waiting; the caller reads the receipt on a later step.
  */
-export async function sendRequest(r: PaymentRequest, f: Family = demoFamily()): Promise<SentRequest> {
+export async function sendRequest(r: PaymentRequest, f: Family): Promise<SentRequest> {
   const request = requestCall(r, f);
   const check = await checkRequest(request);
   const hash = await walletClient("agent").writeContract({ ...request, gas: check.gas });
@@ -82,7 +82,7 @@ export async function checkRequest(request: RequestCall): Promise<{ gas: bigint;
   }
 }
 
-export function requestCall(r: PaymentRequest, f: Family = demoFamily()): RequestCall {
+export function requestCall(r: PaymentRequest, f: Family): RequestCall {
   const params = encodeAbiParameters(parseAbiParameters("bytes32,address,address,uint256,uint256,bytes32"), [
     r.invoiceId,
     r.tokenIn,
@@ -118,8 +118,8 @@ export type RequestOutcome =
  */
 export async function readRequestOutcome(
   hash: Hash,
+  f: Family,
   knownReason?: DecodedRevert | null,
-  f: Family = demoFamily(),
 ): Promise<RequestOutcome> {
   const receipt = await receiptIfMined(hash);
   if (!receipt) return { kind: "pending" };
@@ -139,7 +139,7 @@ export async function readRequestOutcome(
 }
 
 /** Step 2+3 for the green lane: the policy key signs the approval and the broadcaster submits it. */
-export async function sendPolicyApproval(txId: bigint, f: Family = demoFamily()): Promise<Hash> {
+export async function sendPolicyApproval(txId: bigint, f: Family): Promise<Hash> {
   const policy = signerAccount("policy");
   const mt = await unsignedApproval(txId, policy.address, f);
   const signature = await policy.sign({ hash: mt.message });
@@ -147,7 +147,7 @@ export async function sendPolicyApproval(txId: bigint, f: Family = demoFamily())
 }
 
 /** Builds the unsigned meta-approval from the mined record, for a given signer (policy key or the owner's wallet). */
-export async function unsignedApproval(txId: bigint, signer: Address, f: Family = demoFamily()) {
+export async function unsignedApproval(txId: bigint, signer: Address, f: Family) {
   const client = publicClient();
   const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
   const mp = await client.readContract({
@@ -167,7 +167,7 @@ export async function unsignedApproval(txId: bigint, signer: Address, f: Family 
 type MetaTx = Awaited<ReturnType<typeof unsignedApproval>>;
 
 /** Submits a signed meta-approval from the broadcaster key (it can submit but never sign approvals). */
-export async function submitApproval(mt: MetaTx, f: Family = demoFamily()): Promise<Hash> {
+export async function submitApproval(mt: MetaTx, f: Family): Promise<Hash> {
   return walletClient("broadcaster").writeContract({
     address: f.account,
     abi: bouncerAccountAbi,
@@ -191,7 +191,7 @@ export type ApprovalOutcome =
  * reverted approval may lose to another approval that already settled the request. The record's status is the
  * truth (PENDING = 1, COMPLETED = 5, FAILED = 6), so it is read in every case.
  */
-export async function readApprovalOutcome(hash: Hash, txId: bigint, f: Family = demoFamily()): Promise<ApprovalOutcome> {
+export async function readApprovalOutcome(hash: Hash, txId: bigint, f: Family): Promise<ApprovalOutcome> {
   const receipt = await receiptIfMined(hash);
   if (!receipt) return { kind: "pending" };
   const record = await readRecord(txId, f);
@@ -227,12 +227,12 @@ async function readRecord(txId: bigint, f: Family) {
 }
 
 /** The request record's status (TxStatus). */
-export async function requestStatus(txId: bigint, f: Family = demoFamily()): Promise<number> {
+export async function requestStatus(txId: bigint, f: Family): Promise<number> {
   return Number((await readRecord(txId, f)).status);
 }
 
 /** The payee allowlist enforced by the chain. Also role-gated, so it is read as the agent. */
-export async function payeeAllowlist(f: Family = demoFamily()): Promise<Address[]> {
+export async function payeeAllowlist(f: Family): Promise<Address[]> {
   const selector = toFunctionSelector("__bloxchain_attached_payment_recipient__()");
   const list = await publicClient().readContract({
     address: f.account,

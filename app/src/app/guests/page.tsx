@@ -8,9 +8,8 @@ import { Cell, DataTable, Row, type Column } from "@/components/ui/table";
 import { copy } from "@/content/copy";
 import { ensConfig } from "@/server/config";
 import { guestTable } from "@/server/directory";
-import { demoFamily } from "@/server/family";
 import { familySettings } from "@/server/families";
-import { currentFamily } from "@/server/session";
+import { viewing } from "@/server/session";
 
 export const dynamic = "force-dynamic";
 
@@ -35,16 +34,16 @@ function YesNo({ ok, yes, no }: { ok: boolean; yes: string; no: string }) {
 
 export default async function Guests() {
   // A signed-in guardian sees their own family; everyone else sees the public demo family.
-  const mine = await currentFamily();
-  const family = mine ?? demoFamily();
+  const view = await viewing();
+  const family = view.family;
   // Only self-serve families add people here; the demo family's names were set up once by its owner.
-  const selfServe = mine?.id ? mine : null;
+  const selfServe = view.kind === "own" ? view.family : null;
   const rows = await guestTable(family);
   const drift = rows.filter((r) => r.inEns !== r.allowlisted).length;
   return (
     <>
       <PageHeader title={t.title} description={t.description(ensConfig.guestParent)} />
-      <ScopeLine scope={!mine ? "demo" : selfServe ? "mine" : "demoGuardian"} account={family.account} />
+      <ScopeLine scope={view.kind} account={family.account} />
       <div className="space-y-3">
         <DataTable columns={columns} empty={selfServe ? t.emptyMine : t.empty}>
           {rows.map((r) => (

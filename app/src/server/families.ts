@@ -6,9 +6,9 @@ import { toJsonSafe } from "@/lib/json";
 import { familySetupAbi } from "./abi/familySetup";
 import { publicClient } from "./chain";
 import { chain, ensConfig, familyConfig, tokens } from "./config";
-import { db } from "./db/client";
+import { db, type Db, type Tx } from "./db/client";
 import { families } from "./db/schema";
-import { demoFamily, type Family } from "./family";
+import { demoFamily, stageOf, toFamily, type Family, type FamilyRow } from "./family";
 import {
   addPayeeStep,
   appliedSetupSteps,
@@ -52,7 +52,7 @@ export async function familySettings() {
 
 export type FamilySettings = Awaited<ReturnType<typeof familySettings>>;
 
-type Row = typeof families.$inferSelect;
+type Row = FamilyRow;
 
 export type FamilyStatus =
   | { stage: "none" }
@@ -64,33 +64,41 @@ export async function familyRow(guardian: Address): Promise<Row | null> {
   return f ?? null;
 }
 
-export function statusOf(f: Row | null, steps: number): FamilyStatus {
-  // A row whose deployment failed has no account yet: the guardian starts again.
-  if (!f?.account) return { stage: "none" };
-  if (f.setupStep < steps || !f.fundTx) return { stage: "configuring", family: f, nextStep: f.setupStep };
-  return { stage: "ready", family: f };
+export function statusOf(f: Row | null): FamilyStatus {
+  const stage = stageOf(f);
+  if (stage === "none" || !f) return { stage: "none" };
+  return stage === "ready" ? { stage, family: f } : { stage, family: f, nextStep: f.setupStep };
 }
 
-/** The family a signed-in guardian acts for: the demo family for the demo owner, else their own once it is ready. */
-export async function familyForGuardian(guardian: Address): Promise<Family | null> {
-  const demo = demoFamily();
-  if (isAddressEqual(guardian, demo.guardian)) return demo;
-  const s = statusOf(await familyRow(guardian), await setupStepCount());
-  if (s.stage !== "ready") return null;
-  return { id: s.family.id, account: s.family.account as Address, settlement: s.family.settlement as Address, guardian: getAddress(guardian) };
-}
+/** How a family is found: a payment's family id (null = the demo family), a guardian's wallet, or an account. */
+export type FamilyKey = { id: string | null } | { guardian: Address } | { account: Address };
 
 /**
- * The family whose account is `account`, for its public request page: the demo family, or a self-serve family once
- * its setup is complete. Null for anything else, so requests can only reach a working account.
+ * The family `key` names, once it is ready to pay anyone; null otherwise. The demo family is matched by its null id,
+ * its owner's wallet or its account; every other family comes from its stored row, under the one readiness rule.
  */
-export async function familyForAccount(account: Address): Promise<Family | null> {
+export async function findFamily(key: FamilyKey, tx: Tx | Db = db()): Promise<Family | null> {
   const demo = demoFamily();
-  if (isAddressEqual(account, demo.account)) return demo;
-  const [f] = await db().select().from(families).where(sql`lower(${families.account}) = ${account.toLowerCase()}`);
-  const s = statusOf(f ?? null, await setupStepCount());
-  if (s.stage !== "ready") return null;
-  return { id: s.family.id, account: s.family.account as Address, settlement: s.family.settlement as Address, guardian: getAddress(s.family.guardian) };
+  if ("id" in key) {
+    if (key.id === null) return demo;
+    const [row] = await tx.select().from(families).where(eq(families.id, key.id));
+    return toFamily(row ?? null);
+  }
+  if ("guardian" in key) {
+    if (isAddressEqual(key.guardian, demo.guardian)) return demo;
+    const [row] = await tx.select().from(families).where(eq(families.guardian, getAddress(key.guardian)));
+    return toFamily(row ?? null);
+  }
+  if (isAddressEqual(key.account, demo.account)) return demo;
+  const [row] = await tx.select().from(families).where(sql`lower(${families.account}) = ${key.account.toLowerCase()}`);
+  return toFamily(row ?? null);
+}
+
+/** `findFamily` for a payment's own family, which must exist: a payment is only created for a ready family. */
+export async function familyOfPayment(familyId: string | null, tx: Tx | Db = db()): Promise<Family> {
+  const f = await findFamily({ id: familyId }, tx);
+  if (!f) throw new Error(`family ${familyId} is not ready`);
+  return f;
 }
 
 export type CreateResult = { ok: true; family: Row } | { ok: false; reason: "exists" | "demo-owner" | "same-recovery" };
@@ -125,7 +133,7 @@ export type PreparedStep = { index: number; kind: number; metaTx: UnsignedMetaTx
 /** What the guardian's setup screen shows: where setup is, and the next step to sign (JSON-safe). */
 export async function setupView(guardian: Address) {
   const steps = await setupStepCount();
-  const status = statusOf(await familyRow(guardian), steps);
+  const status = statusOf(await familyRow(guardian));
   if (status.stage === "none") return { stage: "none" as const };
   const f = status.family;
   const next = status.stage === "configuring" ? await prepareSetupStep(f) : null;

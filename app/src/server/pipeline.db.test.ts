@@ -22,11 +22,11 @@ const hash = `0x${"ab".repeat(32)}` as const;
 const created: string[] = [];
 const createdFamilies: string[] = [];
 
-/** A self-serve family row with made-up contract addresses; the chain is faked in these tests. */
+/** A ready self-serve family row (funded) with made-up contract addresses; the chain is faked in these tests. */
 async function family(guardian: `0x${string}`) {
   const [f] = await db()
     .insert(families)
-    .values({ guardian, recovery: guardian, account: getAddress(`0x${"a1".repeat(20)}`), settlement: getAddress(`0x${"a2".repeat(20)}`), setupStep: 6 })
+    .values({ guardian, recovery: guardian, account: getAddress(`0x${"a1".repeat(20)}`), settlement: getAddress(`0x${"a2".repeat(20)}`), setupStep: 6, fundTx: hash })
     .returning();
   createdFamilies.push(f!.id);
   return f!;
@@ -203,12 +203,12 @@ describe.skipIf(!enabled)("pipeline against Postgres", { timeout: 60_000 }, () =
     // Fresh rows are the newest in the table, so the first pages are exactly these, whatever else is stored.
     const mine = [];
     for (let i = 0; i < 3; i++) mine.push((await row({ state: "SETTLED" })).id);
-    const first = await paymentsPage(2, null);
-    const second = await paymentsPage(2, first.rows.at(-1)!.id);
+    const first = await paymentsPage(2, null, null);
+    const second = await paymentsPage(2, first.rows.at(-1)!.id, null);
     expect(first.rows.map((p) => p.id)).toEqual([mine[2], mine[1]]);
     expect(first.hasOlder).toBe(true);
     expect(second.rows[0]!.id).toBe(mine[0]);
-    expect(await paymentsPage(2, "not-an-id")).toEqual(first);
+    expect(await paymentsPage(2, "not-an-id", null)).toEqual(first);
   });
 
   describe("owner approval", () => {

@@ -3,7 +3,7 @@ import { isAddress, type Address } from "viem";
 import { z } from "zod";
 import { instructionChars } from "@/lib/settings";
 import { clientIpHash, json, problem } from "@/server/http";
-import { familyForAccount } from "@/server/families";
+import { findFamily } from "@/server/families";
 import { advance, createPayment } from "@/server/pipeline";
 import { allowPublicTry } from "@/server/ratelimit";
 
@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return problem(400, copy.api.instructionLength(instructionChars.publicMax));
   }
-  const family = parsed.data.account ? await familyForAccount(parsed.data.account as Address) : null;
+  const family = parsed.data.account ? await findFamily({ account: parsed.data.account as Address }) : null;
   if (parsed.data.account && !family) return problem(404, copy.ask.noSuchAccount);
   const ipHash = clientIpHash(req);
   const allowed = await allowPublicTry(ipHash);

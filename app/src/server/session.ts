@@ -3,8 +3,8 @@ import { getIronSession, type SessionOptions } from "iron-session";
 import { cookies } from "next/headers";
 import type { Address } from "viem";
 import { env } from "./env";
-import type { Family } from "./family";
-import { familyForGuardian } from "./families";
+import { demoFamily, viewingOf, type Family, type OwnFamily, type Viewing } from "./family";
+import { findFamily } from "./families";
 
 /** Guardian session: Sign-In with Ethereum, in a sealed httpOnly cookie. Any wallet may sign in; it then acts only for its own family. */
 export type SessionData = { nonce?: string; address?: Address; issuedAt?: number };
@@ -32,5 +32,16 @@ export async function signedInAddress(): Promise<Address | null> {
 /** The family the signed-in guardian acts for, once its setup is complete; null otherwise. */
 export async function currentFamily(): Promise<Family | null> {
   const address = await signedInAddress();
-  return address ? familyForGuardian(address) : null;
+  return address ? findFamily({ guardian: address }) : null;
+}
+
+/** Whose account a page shows, for the signed-in visitor (see `viewingOf`). */
+export async function viewing(): Promise<Viewing> {
+  return viewingOf(await currentFamily(), demoFamily());
+}
+
+/** The signed-in guardian's own self-serve family, the only one people can be added to; null otherwise. */
+export async function ownFamily(): Promise<OwnFamily | null> {
+  const v = await viewing();
+  return v.kind === "own" ? v.family : null;
 }

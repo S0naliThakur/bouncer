@@ -5,11 +5,11 @@ import { routes } from "@/lib/routes";
 import { AddressLink } from "../payment/explorer-links";
 
 /** Says whose account a page shows: the visitor's own once signed in, else the public demo family's. */
-export function ScopeLine({ scope, account }: { scope: "demo" | "demoGuardian" | "mine"; account: Address }) {
+export function ScopeLine({ scope, account }: { scope: "visitor" | "demoGuardian" | "own"; account: Address }) {
   const t = copy.scope;
   return (
     <p className="text-label text-ink-2">
-      {scope === "mine" ? (
+      {scope === "own" ? (
         <>
           {t.mine} <AddressLink address={account} />.
         </>

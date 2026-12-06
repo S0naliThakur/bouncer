@@ -9,11 +9,12 @@ import { isMoving, movingStates, type PaymentState } from "@/lib/payment-states"
 import { classify, parseUsdAmount, type Lane } from "@/lib/policy";
 import { PUBLIC_MAX_USD } from "@/lib/settings";
 import { chain, limits, pipeline as pacing } from "./config";
-import { db, type Db, type Tx } from "./db/client";
+import { db, type Tx } from "./db/client";
 import { lock } from "./db/locks";
-import { families, paymentEvents, payments } from "./db/schema";
+import { paymentEvents, payments } from "./db/schema";
 import { resolvePayee, type Payee } from "./directory";
-import { demoFamily, type Family } from "./family";
+import { familyOfPayment } from "./families";
+import type { Family } from "./family";
 import { extract } from "./extractor";
 import { quotePayout } from "./pricing";
 import * as treasury from "./treasury";
@@ -124,16 +125,8 @@ function waitForMining(row: Row, hash: string | null): StepResult {
   return { to: "NEEDS_ATTENTION", set: { errorCode: "TX_NOT_MINED", errorDetail: copy.failures.notMined(minutes) }, detail: { tx: hash } };
 }
 
-/** The family a payment belongs to: its own account and guardian, or the demo family. */
-export async function familyFor(tx: Tx | Db, familyId: string | null): Promise<Family> {
-  if (!familyId) return demoFamily();
-  const [f] = await tx.select().from(families).where(eq(families.id, familyId));
-  if (!f?.account || !f.settlement) throw new Error(`family ${familyId} has no deployed account`);
-  return { id: f.id, account: f.account as Address, settlement: f.settlement as Address, guardian: f.guardian as Address };
-}
-
 async function step(tx: Tx, row: Row, deps: Deps): Promise<StepResult> {
-  const family = await familyFor(tx, row.familyId);
+  const family = await familyOfPayment(row.familyId, tx);
   switch (row.state) {
     case "RECEIVED": {
       const r = await deps.extract(row.rawInput);
@@ -164,7 +157,7 @@ async function step(tx: Tx, row: Row, deps: Deps): Promise<StepResult> {
     }
 
     case "REQUEST_SENT": {
-      const out = await deps.readRequestOutcome(row.requestTx as Hash, row.refusal, family);
+      const out = await deps.readRequestOutcome(row.requestTx as Hash, family, row.refusal);
       if (out.kind === "pending") return waitForMining(row, row.requestTx);
       if (out.kind === "refused") {
         return { to: "REJECTED_ONCHAIN", set: { refusal: toJsonSafe(out.reason), errorCode: out.reason.name }, detail: { reason: out.reason.name } };
@@ -363,7 +356,7 @@ export async function approveByOwner(id: string, mt: UnsignedMetaTx, signature: 
     if (!isAddressEqual(mt.txRecord.payment.recipient, row.payeeAddress as Address)) {
       return { ok: false, status: 400, reason: copy.approval.wrongRecipient } as const;
     }
-    const family = await familyFor(tx, row.familyId);
+    const family = await familyOfPayment(row.familyId, tx);
     const signer = await recoverTypedDataAddress({ ...approvalTypedData(mt, chain.id, family.account), signature });
     if (!isAddressEqual(signer, family.guardian)) {
       return { ok: false, status: 403, reason: copy.approval.notOwner } as const;

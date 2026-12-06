@@ -11,8 +11,7 @@ import { formatTime, formatUsd } from "@/lib/format";
 import { routes } from "@/lib/routes";
 import { isMoving, outcomeOf, paidAutomatically } from "@/lib/view";
 import { paymentsPage } from "@/server/queries";
-import { demoFamily } from "@/server/family";
-import { currentFamily } from "@/server/session";
+import { viewing } from "@/server/session";
 
 export const dynamic = "force-dynamic";
 
@@ -33,19 +32,19 @@ export default async function Activity({ searchParams }: { searchParams: Promise
   const { before } = await searchParams;
   const cursor = typeof before === "string" ? before : null;
   // A signed-in guardian sees their own family; everyone else sees the public demo family.
-  const family = await currentFamily();
-  const { rows, hasOlder } = await paymentsPage(PAGE_SIZE, cursor, family?.id ?? null);
+  const view = await viewing();
+  const { rows, hasOlder } = await paymentsPage(PAGE_SIZE, cursor, view.family.id);
   return (
     <>
       <PageHeader title={t.title} description={t.description} />
-      <ScopeLine scope={!family ? "demo" : family.id ? "mine" : "demoGuardian"} account={(family ?? demoFamily()).account} />
+      <ScopeLine scope={view.kind} account={view.family.account} />
       <DataTable
         columns={columns}
         empty={
           <>
             {t.empty}{" "}
-            <Link href={family?.id ? routes.desk : routes.demo} className="text-link hover:underline">
-              {family?.id ? t.emptyMineAction : t.emptyAction}
+            <Link href={view.kind === "own" ? routes.desk : routes.demo} className="text-link hover:underline">
+              {view.kind === "own" ? t.emptyMineAction : t.emptyAction}
             </Link>
           </>
         }
