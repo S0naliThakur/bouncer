@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { isAddressEqual, recoverTypedDataAddress, zeroHash, type Address, type Hash, type Hex } from "viem";
 import { copy } from "@/content/copy";
 import { approvalTypedData, type UnsignedMetaTx } from "@/lib/approval-typed-data";
@@ -9,10 +9,11 @@ import { isMoving, movingStates, type PaymentState } from "@/lib/payment-states"
 import { classify, parseUsdAmount, type Lane } from "@/lib/policy";
 import { PUBLIC_MAX_USD } from "@/lib/settings";
 import { chain, limits, pipeline as pacing } from "./config";
-import { db, type Tx } from "./db/client";
-import { paymentEvents, payments } from "./db/schema";
+import { db, type Db, type Tx } from "./db/client";
+import { lock } from "./db/locks";
+import { families, paymentEvents, payments } from "./db/schema";
 import { resolvePayee, type Payee } from "./directory";
-import { env } from "./env";
+import { demoFamily, type Family } from "./family";
 import { extract } from "./extractor";
 import { quotePayout } from "./pricing";
 import * as treasury from "./treasury";
@@ -47,8 +48,6 @@ const realDeps: Deps = {
  * Advisory-lock keys, held until commit: one in-flight broadcast per hot signer key so nonces never race, and one
  * policy decision at a time so concurrent classifications cannot each spend the same daily auto-approve budget.
  */
-const LOCK = { agent: 7_001, broadcaster: 7_002, autoBudget: 7_003 } as const;
-
 type Update = Partial<typeof payments.$inferInsert>;
 type StepResult = { to: PaymentState; set?: Update; detail?: Record<string, unknown> } | { stay: true };
 
@@ -125,7 +124,16 @@ function waitForMining(row: Row, hash: string | null): StepResult {
   return { to: "NEEDS_ATTENTION", set: { errorCode: "TX_NOT_MINED", errorDetail: copy.failures.notMined(minutes) }, detail: { tx: hash } };
 }
 
+/** The family a payment belongs to: its own account and guardian, or the demo family. */
+export async function familyFor(tx: Tx | Db, familyId: string | null): Promise<Family> {
+  if (!familyId) return demoFamily();
+  const [f] = await tx.select().from(families).where(eq(families.id, familyId));
+  if (!f?.account || !f.settlement) throw new Error(`family ${familyId} has no deployed account`);
+  return { id: f.id, account: f.account as Address, settlement: f.settlement as Address, guardian: f.guardian as Address };
+}
+
 async function step(tx: Tx, row: Row, deps: Deps): Promise<StepResult> {
+  const family = await familyFor(tx, row.familyId);
   switch (row.state) {
     case "RECEIVED": {
       const r = await deps.extract(row.rawInput);
@@ -137,7 +145,7 @@ async function step(tx: Tx, row: Row, deps: Deps): Promise<StepResult> {
     }
 
     case "EXTRACTED":
-      return resolveAndPrice(tx, row, deps);
+      return resolveAndPrice(tx, row, deps, family);
 
     case "RESOLVED": {
       // Known gap: if the commit after this broadcast fails, the retry sends a second request. It
@@ -151,12 +159,12 @@ async function step(tx: Tx, row: Row, deps: Deps): Promise<StepResult> {
         amountOut: row.amountOut!,
         maxIn: row.maxIn!,
         payeeNode: row.payee?.node ?? zeroHash,
-      });
+      }, family);
       return { to: "REQUEST_SENT", set: { requestTx: sent.hash, refusal: toJsonSafe(sent.predictedRefusal) }, detail: { tx: sent.hash } };
     }
 
     case "REQUEST_SENT": {
-      const out = await deps.readRequestOutcome(row.requestTx as Hash, row.refusal);
+      const out = await deps.readRequestOutcome(row.requestTx as Hash, row.refusal, family);
       if (out.kind === "pending") return waitForMining(row, row.requestTx);
       if (out.kind === "refused") {
         return { to: "REJECTED_ONCHAIN", set: { refusal: toJsonSafe(out.reason), errorCode: out.reason.name }, detail: { reason: out.reason.name } };
@@ -168,7 +176,7 @@ async function step(tx: Tx, row: Row, deps: Deps): Promise<StepResult> {
     case "REQUESTED": {
       await lock(tx, "broadcaster");
       // Re-entrant: if an earlier approval already went through (and only its bookkeeping was lost), do not send again.
-      const status = await deps.requestStatus(row.bloxTxId!);
+      const status = await deps.requestStatus(row.bloxTxId!, family);
       if (status === treasury.TxStatus.COMPLETED) return { to: "SETTLED", detail: { note: "already settled on-chain" } };
       if (status === treasury.TxStatus.FAILED) return { to: "FAILED_INNER", set: { errorCode: "INNER_FAILED" } };
       if (status !== treasury.TxStatus.PENDING) {
@@ -176,12 +184,12 @@ async function step(tx: Tx, row: Row, deps: Deps): Promise<StepResult> {
       }
       // One approval in flight at a time: meta-transaction nonces are per signer and read from chain state.
       if (await approvalInFlight(tx, row.id)) return { stay: true };
-      const hash = await deps.sendPolicyApproval(row.bloxTxId!);
+      const hash = await deps.sendPolicyApproval(row.bloxTxId!, family);
       return { to: "APPROVAL_SENT", set: { approveTx: hash }, detail: { tx: hash, approver: "policy" } };
     }
 
     case "APPROVAL_SENT": {
-      const out = await deps.readApprovalOutcome(row.approveTx as Hash, row.bloxTxId!);
+      const out = await deps.readApprovalOutcome(row.approveTx as Hash, row.bloxTxId!, family);
       switch (out.kind) {
         case "pending":
           return waitForMining(row, row.approveTx);
@@ -207,7 +215,7 @@ async function step(tx: Tx, row: Row, deps: Deps): Promise<StepResult> {
   }
 }
 
-async function resolveAndPrice(tx: Tx, row: Row, deps: Deps): Promise<StepResult> {
+async function resolveAndPrice(tx: Tx, row: Row, deps: Deps, family: Family): Promise<StepResult> {
   const e = row.extracted;
   if (!e) throw new Error(`payment ${row.id} reached pricing without an extraction`);
   const amountUnits = parseUsdAmount(e.amount);
@@ -218,7 +226,7 @@ async function resolveAndPrice(tx: Tx, row: Row, deps: Deps): Promise<StepResult
   if (amountUnits === null) {
     return { to: "NEEDS_ATTENTION", set: { errorCode: "AMOUNT_UNCLEAR", errorDetail: copy.resolution.amountUnclear(e.amount) } };
   }
-  const resolution = await deps.resolvePayee(e.payTo);
+  const resolution = await deps.resolvePayee(e.payTo, family);
   if (!resolution.ok) return { to: "UNRESOLVABLE_PAYEE", set: { errorCode: "UNRESOLVABLE_PAYEE", errorDetail: resolution.reason } };
   const payee = resolution.payee;
 
@@ -253,7 +261,7 @@ async function resolveAndPrice(tx: Tx, row: Row, deps: Deps): Promise<StepResult
     currency: e.currency,
     amountUnits,
     autoLimitUnits: payee.autoLimitUnits,
-    autoApprovedTodayUnits: await autoApprovedToday(tx),
+    autoApprovedTodayUnits: await autoApprovedToday(tx, row.familyId),
     dailyAutoCapUnits: parseUsdAmount(limits.dailyAutoCapUsd)!,
     flags: e.flags,
   });
@@ -288,13 +296,20 @@ const budgetStates = ["RESOLVED", "REQUEST_SENT", "REQUESTED", "APPROVAL_SENT", 
  * Green spend on payments received today (UTC). Dated by `createdAt`: an invoice received just before midnight and
  * classified just after counts toward the earlier day, an edge accepted for a 1,000 USD demo cap.
  */
-async function autoApprovedToday(tx: Tx): Promise<bigint> {
+async function autoApprovedToday(tx: Tx, familyId: string | null): Promise<bigint> {
   const since = new Date();
   since.setUTCHours(0, 0, 0, 0);
   const [r] = await tx
     .select({ total: sql<string>`coalesce(sum(${payments.amountUsdUnits}), 0)` })
     .from(payments)
-    .where(and(eq(payments.lane, "green"), inArray(payments.state, [...budgetStates]), gte(payments.createdAt, since)));
+    .where(
+      and(
+        familyId ? eq(payments.familyId, familyId) : isNull(payments.familyId),
+        eq(payments.lane, "green"),
+        inArray(payments.state, [...budgetStates]),
+        gte(payments.createdAt, since),
+      ),
+    );
   return BigInt(r?.total ?? "0");
 }
 
@@ -304,10 +319,6 @@ async function approvalInFlight(tx: Tx, exceptId: string): Promise<boolean> {
     .from(payments)
     .where(and(eq(payments.state, "APPROVAL_SENT"), ne(payments.id, exceptId)));
   return Number(r?.n ?? 0) > 0;
-}
-
-async function lock(tx: Tx, key: keyof typeof LOCK) {
-  await tx.execute(sql`select pg_advisory_xact_lock(${LOCK[key]})`);
 }
 
 /**
@@ -326,7 +337,7 @@ export async function sweep(limit: number, deps: Deps = realDeps): Promise<numbe
   return due.length;
 }
 
-export async function createPayment(input: { source: "owner" | "public"; rawInput: string; ipHash: string | null }) {
+export async function createPayment(input: { source: "owner" | "public"; rawInput: string; ipHash: string | null; familyId?: string | null }) {
   return db().transaction(async (tx) => {
     const [row] = await tx.insert(payments).values(input).returning();
     if (!row) throw new Error("insert returned no row");
@@ -352,15 +363,16 @@ export async function approveByOwner(id: string, mt: UnsignedMetaTx, signature: 
     if (!isAddressEqual(mt.txRecord.payment.recipient, row.payeeAddress as Address)) {
       return { ok: false, status: 400, reason: copy.approval.wrongRecipient } as const;
     }
-    const signer = await recoverTypedDataAddress({ ...approvalTypedData(mt, chain.id, chain.account), signature });
-    if (!isAddressEqual(signer, env().OWNER_ADDRESS as Address)) {
+    const family = await familyFor(tx, row.familyId);
+    const signer = await recoverTypedDataAddress({ ...approvalTypedData(mt, chain.id, family.account), signature });
+    if (!isAddressEqual(signer, family.guardian)) {
       return { ok: false, status: 403, reason: copy.approval.notOwner } as const;
     }
     await lock(tx, "broadcaster");
     if (await approvalInFlight(tx, row.id)) {
       return { ok: false, status: 409, reason: copy.approval.inFlight } as const;
     }
-    const hash = await deps.submitApproval({ ...mt, signature });
+    const hash = await deps.submitApproval({ ...mt, signature }, family);
     await transition(tx, row, "APPROVAL_SENT", { approveTx: hash }, { tx: hash, approver: "owner" });
     return { ok: true, tx: hash } as const;
   });

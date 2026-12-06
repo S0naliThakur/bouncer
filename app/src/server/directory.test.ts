@@ -5,6 +5,8 @@ import { universalResolverAbi } from "./abi/external";
 const readContract = vi.fn();
 vi.mock("./chain", () => ({ publicClient: () => ({ readContract }) }));
 vi.mock("./treasury", () => ({ payeeAllowlist: async () => [] }));
+const guardian = "0x00000000000000000000000000000000000000A1";
+vi.mock("./family", () => ({ demoFamily: () => ({ id: null, account: guardian, settlement: guardian, guardian }) }));
 
 const { resolvePayee, guestTerms } = await import("./directory");
 

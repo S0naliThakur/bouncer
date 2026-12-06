@@ -10,6 +10,8 @@ export { isMoving } from "./payment-states";
  */
 export type PaymentView = {
   id: string;
+  /** The family the payment belongs to; null for the demo family. */
+  familyId: string | null;
   source: "owner" | "public";
   state: PaymentState;
   lane: "green" | "amber" | null;

@@ -19,6 +19,7 @@ import { parseUsdAmount } from "@/lib/policy";
 import { resolverRecordsAbi, universalResolverAbi, userRegistryEventsAbi } from "./abi/external";
 import { caches, chain, ensConfig } from "./config";
 import { publicClient } from "./chain";
+import { demoFamily, type Family } from "./family";
 import { payeeAllowlist } from "./treasury";
 
 /**
@@ -45,9 +46,9 @@ export type Payee = {
 
 export type Resolution = { ok: true; payee: Payee } | { ok: false; reason: string };
 
-export async function resolvePayee(ref: string): Promise<Resolution> {
+export async function resolvePayee(ref: string, f: Family = demoFamily()): Promise<Resolution> {
   const trimmed = ref.trim();
-  const allowlist = new Set((await payeeAllowlist()).map((a) => a.toLowerCase()));
+  const allowlist = new Set((await payeeAllowlist(f)).map((a) => a.toLowerCase()));
 
   let refName: string | null = null;
   let address: Address;
@@ -67,7 +68,8 @@ export async function resolvePayee(ref: string): Promise<Resolution> {
   }
 
   // The cached guest list only suggests which guest name this address belongs to; its records are re-read fresh.
-  const candidate = (await listGuests()).find((g) => g.address.toLowerCase() === address.toLowerCase());
+  // Only this family's names count: another guardian's name for the same address must not set this family's terms.
+  const candidate = (await listGuests(f.guardian)).find((g) => g.address.toLowerCase() === address.toLowerCase());
   const guestRecords = candidate ? (candidate.name === refName ? refRecords : await readRecords(candidate.name)) : null;
   const terms = guestTerms({ refName, address, guest: candidate && guestRecords ? { name: candidate.name, records: guestRecords } : null });
 
@@ -168,14 +170,17 @@ function isRevert(err: unknown): boolean {
 
 export type Guest = { name: string; address: Address; records: Records };
 
-let guestCache: { at: number; guests: Guest[] } | undefined;
+const guestCache = new Map<string, { at: number; guests: Guest[] }>();
 
 /**
- * The guest list as ENS publishes it: labels registered under the guest parent, minus unregistered ones, each
- * resolved to its current address. Cached for 30s because it is for display and for matching raw addresses.
+ * One family's guest list as ENS publishes it: labels registered under the guest parent to that family's guardian,
+ * minus unregistered ones, each resolved to its current address. Every family shares the parent name, so the
+ * registered owner is what separates them. Cached for 30s: it is for display and for matching raw addresses.
  */
-export async function listGuests(): Promise<Guest[]> {
-  if (guestCache && Date.now() - guestCache.at < caches.guestListMs) return guestCache.guests;
+export async function listGuests(guardian: Address = demoFamily().guardian): Promise<Guest[]> {
+  const key = guardian.toLowerCase();
+  const cached = guestCache.get(key);
+  if (cached && Date.now() - cached.at < caches.guestListMs) return cached.guests;
   const client = publicClient();
   const [registered, unregistered] = await Promise.all([
     client.getContractEvents({
@@ -193,7 +198,12 @@ export async function listGuests(): Promise<Guest[]> {
   ]);
   const gone = new Set(unregistered.map((e) => e.args.tokenId));
   const labels = [
-    ...new Set(registered.filter((e) => !gone.has(e.args.tokenId)).map((e) => e.args.label).filter(Boolean)),
+    ...new Set(
+      registered
+        .filter((e) => !gone.has(e.args.tokenId) && e.args.owner?.toLowerCase() === key)
+        .map((e) => e.args.label)
+        .filter(Boolean),
+    ),
   ] as string[];
   const guests: Guest[] = [];
   for (const label of labels) {
@@ -201,7 +211,7 @@ export async function listGuests(): Promise<Guest[]> {
     const records = await readRecords(name);
     if (records.address) guests.push({ name, address: records.address, records });
   }
-  guestCache = { at: Date.now(), guests };
+  guestCache.set(key, { at: Date.now(), guests });
   return guests;
 }
 
@@ -232,8 +242,8 @@ export type GuestRow = {
  * The guest list from both sides: names under the guest parent in ENS, and the treasury's on-chain allowlist.
  * A row on only one side is drift, shown rather than hidden: the chain only ever pays the allowlist.
  */
-export async function guestTable(): Promise<GuestRow[]> {
-  const [guests, allowlist] = await Promise.all([listGuests(), payeeAllowlist()]);
+export async function guestTable(f: Family = demoFamily()): Promise<GuestRow[]> {
+  const [guests, allowlist] = await Promise.all([listGuests(f.guardian), payeeAllowlist(f)]);
   const listed = new Set(allowlist.map((a) => a.toLowerCase()));
   const rows: GuestRow[] = guests.map((g) => ({
     name: g.name,

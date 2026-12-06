@@ -14,10 +14,32 @@ export type StoredRefusal = JsonSafe<DecodedRevert>;
  * action and records the transition in payment_events in the same transaction.
  */
 
+/**
+ * Self-serve families. The guardian's wallet owns the account; the row only tracks how far setup has got, so a
+ * guardian who closes the tab can resume. Members are not stored: the guest list is read from ENS and the chain.
+ */
+export const families = pgTable("families", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** Checksummed guardian address; one family per guardian. */
+  guardian: text("guardian").notNull().unique(),
+  recovery: text("recovery").notNull(),
+  account: text("account"),
+  settlement: text("settlement"),
+  deployTxs: jsonb("deploy_txs").$type<string[]>(),
+  /** Index of the next FamilySetup step to sign; SETUP_STEPS when the account is configured. */
+  setupStep: integer("setup_step").notNull().default(0),
+  setupTxs: jsonb("setup_txs").$type<string[]>().notNull().default([]),
+  fundTx: text("fund_tx"),
+  ipHash: text("ip_hash"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const payments = pgTable(
   "payments",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    /** Null for the demo family. */
+    familyId: uuid("family_id").references(() => families.id),
     source: text("source", { enum: ["owner", "public"] }).notNull(),
     rawInput: text("raw_input").notNull(),
     state: text("state", { enum: paymentStates }).notNull().default("RECEIVED"),
@@ -51,7 +73,11 @@ export const payments = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("payments_state_due_idx").on(t.state, t.nextAttemptAt), index("payments_created_idx").on(t.createdAt)],
+  (t) => [
+    index("payments_state_due_idx").on(t.state, t.nextAttemptAt),
+    index("payments_created_idx").on(t.createdAt),
+    index("payments_family_created_idx").on(t.familyId, t.createdAt),
+  ],
 );
 
 export const paymentEvents = pgTable(

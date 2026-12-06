@@ -6,7 +6,7 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { approvalTypedData, type UnsignedMetaTx } from "@/lib/approval-typed-data";
 import { chain } from "./config";
 import { db } from "./db/client";
-import { payments } from "./db/schema";
+import { families, payments } from "./db/schema";
 import type { Payee } from "./directory";
 import type { Extraction } from "./extractor";
 import { advance, approveByOwner, type Deps } from "./pipeline";
@@ -20,6 +20,17 @@ const enabled = process.env.RUN_DB_TESTS === "1";
 const alice = getAddress("0xD72619Bf4808A9Ea6EBaD4B2635F2906F53FE63e");
 const hash = `0x${"ab".repeat(32)}` as const;
 const created: string[] = [];
+const createdFamilies: string[] = [];
+
+/** A self-serve family row with made-up contract addresses; the chain is faked in these tests. */
+async function family(guardian: `0x${string}`) {
+  const [f] = await db()
+    .insert(families)
+    .values({ guardian, recovery: guardian, account: getAddress(`0x${"a1".repeat(20)}`), settlement: getAddress(`0x${"a2".repeat(20)}`), setupStep: 6 })
+    .returning();
+  createdFamilies.push(f!.id);
+  return f!;
+}
 
 type Insert = typeof payments.$inferInsert;
 
@@ -79,6 +90,7 @@ function metaTx(txId: bigint, recipient: `0x${string}`): UnsignedMetaTx {
 describe.skipIf(!enabled)("pipeline against Postgres", { timeout: 60_000 }, () => {
   afterEach(async () => {
     if (created.length) await db().delete(payments).where(inArray(payments.id, created.splice(0)));
+    if (createdFamilies.length) await db().delete(families).where(inArray(families.id, createdFamilies.splice(0)));
   });
 
   it("counts a failing step in its own transaction and stops at the attempt limit", async () => {
@@ -168,6 +180,25 @@ describe.skipIf(!enabled)("pipeline against Postgres", { timeout: 60_000 }, () =
     expect(out!.policyReasons).toContain(copy.policyReasons.dailyCap);
   });
 
+  it("keeps each family's daily auto-approve budget separate", async () => {
+    // The demo family has spent 900 of its 1,000 today; another family's 400 is measured against its own budget.
+    await row({ state: "RESOLVED", lane: "green", amountUsdUnits: 900_000_000n });
+    const f = await family(privateKeyToAccount(generatePrivateKey()).address);
+    const r = await row({
+      familyId: f.id,
+      state: "EXTRACTED",
+      extracted: { payTo: "alice.team.getbouncer.eth", payToKind: "ens_name", payeeName: "Alice", amount: "400", currency: "USD", invoiceRef: "T-2", rationale: "", flags: [] },
+    });
+    const resolvePayee = vi.fn(async () => ({ ok: true as const, payee }));
+    const deps = fakeDeps({
+      resolvePayee,
+      quotePayout: vi.fn(async (units: bigint) => ({ tokenIn: alice, tokenOut: alice, amountOut: units, maxIn: units, expectedIn: units })),
+    });
+    expect(await advance(r.id, deps)).toMatchObject({ state: "RESOLVED", lane: "green" });
+    // And the payee was checked against that family's account and guest list, not the demo's.
+    expect(resolvePayee).toHaveBeenCalledWith("alice.team.getbouncer.eth", expect.objectContaining({ id: f.id, account: f.account, guardian: f.guardian }));
+  });
+
   it("pages payments newest first without repeating or skipping one", async () => {
     // Fresh rows are the newest in the table, so the first pages are exactly these, whatever else is stored.
     const mine = [];
@@ -198,6 +229,20 @@ describe.skipIf(!enabled)("pipeline against Postgres", { timeout: 60_000 }, () =
       const deps = fakeDeps();
       expect(await approveByOwner(r.id, mt, await sign(generatePrivateKey(), mt), deps)).toMatchObject({ ok: false, status: 400 });
       expect(deps.submitApproval).not.toHaveBeenCalled();
+    });
+
+    it("takes a family's approval only from that family's guardian, never from the demo owner", async () => {
+      const guardianKey = generatePrivateKey();
+      const f = await family(privateKeyToAccount(guardianKey).address);
+      const r = await row({ familyId: f.id, state: "AWAITING_OWNER", bloxTxId: 999_987n, lane: "amber", payeeAddress: alice });
+      const mt = metaTx(999_987n, alice);
+      const signFor = (key: Hex) => privateKeyToAccount(key).signTypedData(approvalTypedData(mt, chain.id, f.account as `0x${string}`));
+      const deps = fakeDeps({ submitApproval: vi.fn(async () => hash) });
+      if (ownerKey) expect(await approveByOwner(r.id, mt, await signFor(ownerKey), deps)).toMatchObject({ ok: false, status: 403 });
+      expect(await approveByOwner(r.id, mt, await signFor(generatePrivateKey()), deps)).toMatchObject({ ok: false, status: 403 });
+      expect(deps.submitApproval).not.toHaveBeenCalled();
+      expect(await approveByOwner(r.id, mt, await signFor(guardianKey), deps)).toEqual({ ok: true, tx: hash });
+      expect(deps.submitApproval).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ account: f.account }));
     });
 
     it.skipIf(!ownerKey)("sends the owner's approval once and records it", async () => {

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { formatUnits } from "viem";
 import { hasChainVerdict, movingStates } from "@/lib/payment-states";
 import type { PaymentView } from "@/lib/view";
@@ -19,6 +19,7 @@ function toView(r: Row): PaymentView {
   const inMeta = r.tokenIn ? tokens[r.tokenIn as `0x${string}`] : undefined;
   return {
     id: r.id,
+    familyId: r.familyId,
     source: r.source,
     state: r.state,
     lane: r.lane,
@@ -65,7 +66,14 @@ export async function getPayment(id: string): Promise<PaymentView | null> {
  * One page of payments, newest first. `before` is the id of the last payment on the previous page (a keyset cursor,
  * so pages stay stable while new payments arrive). An unknown or malformed cursor gives the first page.
  */
-export async function paymentsPage(pageSize: number, before: string | null): Promise<{ rows: PaymentView[]; hasOlder: boolean }> {
+/** Rows of one family; null is the demo family. */
+const ofFamily = (familyId: string | null) => (familyId ? eq(payments.familyId, familyId) : isNull(payments.familyId));
+
+export async function paymentsPage(
+  pageSize: number,
+  before: string | null,
+  familyId: string | null = null,
+): Promise<{ rows: PaymentView[]; hasOlder: boolean }> {
   const cursor =
     before && isPaymentId(before)
       ? sql`(${payments.createdAt}, ${payments.id}) < (select created_at, id from ${payments} where id = ${before})`
@@ -73,7 +81,7 @@ export async function paymentsPage(pageSize: number, before: string | null): Pro
   const rows = await db()
     .select()
     .from(payments)
-    .where(cursor)
+    .where(and(ofFamily(familyId), cursor))
     .orderBy(desc(payments.createdAt), desc(payments.id))
     .limit(pageSize + 1);
   return { rows: rows.slice(0, pageSize).map(toView), hasOlder: rows.length > pageSize };
@@ -85,7 +93,7 @@ export async function paymentsPage(pageSize: number, before: string | null): Pro
  */
 export async function showcase(): Promise<PaymentView[]> {
   const latest = (where: ReturnType<typeof eq>) =>
-    db().select().from(payments).where(where).orderBy(desc(payments.createdAt)).limit(1);
+    db().select().from(payments).where(and(ofFamily(null), where)).orderBy(desc(payments.createdAt)).limit(1);
   const picks = await Promise.all([
     latest(and(eq(payments.state, "SETTLED"), eq(payments.lane, "green"))!),
     latest(eq(payments.state, "AWAITING_OWNER")),
@@ -94,8 +102,12 @@ export async function showcase(): Promise<PaymentView[]> {
   return picks.flat().map(toView);
 }
 
-export async function awaitingOwner(): Promise<PaymentView[]> {
-  const rows = await db().select().from(payments).where(eq(payments.state, "AWAITING_OWNER")).orderBy(desc(payments.createdAt));
+export async function awaitingOwner(familyId: string | null): Promise<PaymentView[]> {
+  const rows = await db()
+    .select()
+    .from(payments)
+    .where(and(ofFamily(familyId), eq(payments.state, "AWAITING_OWNER")))
+    .orderBy(desc(payments.createdAt));
   return rows.map(toView);
 }
 
@@ -103,9 +115,12 @@ export async function awaitingOwner(): Promise<PaymentView[]> {
  * How many payments are still on their way to a resting state (any may become held for the owner). Counts only the
  * states `sweep` advances, so a page that refreshes while this is non-zero is always making progress.
  */
-export async function inFlightCount(): Promise<number> {
+export async function inFlightCount(familyId: string | null): Promise<number> {
   const sweepable = movingStates.filter((s) => s !== "RECEIVED");
-  const [row] = await db().select({ n: count() }).from(payments).where(inArray(payments.state, sweepable));
+  const [row] = await db()
+    .select({ n: count() })
+    .from(payments)
+    .where(and(ofFamily(familyId), inArray(payments.state, sweepable)));
   return row?.n ?? 0;
 }
 

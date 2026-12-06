@@ -19,8 +19,9 @@ import {
 } from "viem";
 import { bouncerAccountAbi } from "./abi/bouncerAccount";
 import { settlementAbi } from "./abi/settlement";
-import { chain, gas } from "./config";
+import { gas } from "./config";
 import { publicClient, signerAccount, walletClient } from "./chain";
+import { demoFamily, type Family } from "./family";
 
 /**
  * The only module that talks to the Bloxchain governed account. Mirrors the flow proven by the Foundry fork tests
@@ -54,8 +55,8 @@ export type SentRequest = { hash: Hash; predictedRefusal: DecodedRevert | null }
  * not reliably serve calls at past blocks), then sends with a fixed gas limit so a refused request is still mined
  * and visible on the explorer. Returns without waiting; the caller reads the receipt on a later step.
  */
-export async function sendRequest(r: PaymentRequest): Promise<SentRequest> {
-  const request = requestCall(r);
+export async function sendRequest(r: PaymentRequest, f: Family = demoFamily()): Promise<SentRequest> {
+  const request = requestCall(r, f);
   const check = await checkRequest(request);
   const hash = await walletClient("agent").writeContract({ ...request, gas: check.gas });
   return { hash, predictedRefusal: check.predictedRefusal };
@@ -81,7 +82,7 @@ export async function checkRequest(request: RequestCall): Promise<{ gas: bigint;
   }
 }
 
-export function requestCall(r: PaymentRequest): RequestCall {
+export function requestCall(r: PaymentRequest, f: Family = demoFamily()): RequestCall {
   const params = encodeAbiParameters(parseAbiParameters("bytes32,address,address,uint256,uint256,bytes32"), [
     r.invoiceId,
     r.tokenIn,
@@ -91,11 +92,11 @@ export function requestCall(r: PaymentRequest): RequestCall {
     r.payeeNode,
   ]);
   return {
-    address: chain.account,
+    address: f.account,
     abi: bouncerAccountAbi,
     functionName: "executeWithPayment",
     args: [
-      chain.settlement,
+      f.settlement,
       0n,
       SETTLE_SELECTOR,
       params,
@@ -115,14 +116,18 @@ export type RequestOutcome =
  * Reads the request's receipt. A reverted request is the red lane: the chain refused the payment. The receipt is the
  * proof; the reason comes from the pre-send simulation, or else from a best-effort replay.
  */
-export async function readRequestOutcome(hash: Hash, knownReason?: DecodedRevert | null): Promise<RequestOutcome> {
+export async function readRequestOutcome(
+  hash: Hash,
+  knownReason?: DecodedRevert | null,
+  f: Family = demoFamily(),
+): Promise<RequestOutcome> {
   const receipt = await receiptIfMined(hash);
   if (!receipt) return { kind: "pending" };
   if (receipt.status === "reverted") {
     return { kind: "refused", reason: knownReason ?? (await replayRevert(hash, receipt.blockNumber)) };
   }
   for (const log of receipt.logs) {
-    if (log.address.toLowerCase() !== chain.account.toLowerCase()) continue;
+    if (log.address.toLowerCase() !== f.account.toLowerCase()) continue;
     try {
       const ev = decodeEventLog({ abi: bouncerAccountAbi, data: log.data, topics: log.topics });
       if (ev.eventName === "TransactionEvent" && ev.args.status === TxStatus.PENDING) return { kind: "requested", txId: ev.args.txId };
@@ -134,25 +139,25 @@ export async function readRequestOutcome(hash: Hash, knownReason?: DecodedRevert
 }
 
 /** Step 2+3 for the green lane: the policy key signs the approval and the broadcaster submits it. */
-export async function sendPolicyApproval(txId: bigint): Promise<Hash> {
+export async function sendPolicyApproval(txId: bigint, f: Family = demoFamily()): Promise<Hash> {
   const policy = signerAccount("policy");
-  const mt = await unsignedApproval(txId, policy.address);
+  const mt = await unsignedApproval(txId, policy.address, f);
   const signature = await policy.sign({ hash: mt.message });
-  return submitApproval({ ...mt, signature });
+  return submitApproval({ ...mt, signature }, f);
 }
 
 /** Builds the unsigned meta-approval from the mined record, for a given signer (policy key or the owner's wallet). */
-export async function unsignedApproval(txId: bigint, signer: Address) {
+export async function unsignedApproval(txId: bigint, signer: Address, f: Family = demoFamily()) {
   const client = publicClient();
   const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
   const mp = await client.readContract({
-    address: chain.account,
+    address: f.account,
     abi: bouncerAccountAbi,
     functionName: "createMetaTxParams",
-    args: [chain.account, APPROVE_META_SELECTOR, SIGN_META_APPROVE, deadline, 0n, signer],
+    args: [f.account, APPROVE_META_SELECTOR, SIGN_META_APPROVE, deadline, 0n, signer],
   });
   return client.readContract({
-    address: chain.account,
+    address: f.account,
     abi: bouncerAccountAbi,
     functionName: "generateUnsignedMetaTransactionForExisting",
     args: [txId, mp],
@@ -162,9 +167,9 @@ export async function unsignedApproval(txId: bigint, signer: Address) {
 type MetaTx = Awaited<ReturnType<typeof unsignedApproval>>;
 
 /** Submits a signed meta-approval from the broadcaster key (it can submit but never sign approvals). */
-export async function submitApproval(mt: MetaTx): Promise<Hash> {
+export async function submitApproval(mt: MetaTx, f: Family = demoFamily()): Promise<Hash> {
   return walletClient("broadcaster").writeContract({
-    address: chain.account,
+    address: f.account,
     abi: bouncerAccountAbi,
     functionName: "approveTimeLockExecutionWithMetaTx",
     args: [mt],
@@ -186,13 +191,13 @@ export type ApprovalOutcome =
  * reverted approval may lose to another approval that already settled the request. The record's status is the
  * truth (PENDING = 1, COMPLETED = 5, FAILED = 6), so it is read in every case.
  */
-export async function readApprovalOutcome(hash: Hash, txId: bigint): Promise<ApprovalOutcome> {
+export async function readApprovalOutcome(hash: Hash, txId: bigint, f: Family = demoFamily()): Promise<ApprovalOutcome> {
   const receipt = await receiptIfMined(hash);
   if (!receipt) return { kind: "pending" };
-  const record = await readRecord(txId);
+  const record = await readRecord(txId, f);
   if (record.status === TxStatus.COMPLETED) return { kind: "settled" };
   if (record.status === TxStatus.FAILED) {
-    return { kind: "failed_inner", reason: receipt.status === "success" ? innerFailureReason(receipt.logs, txId, record.resultHash) : null };
+    return { kind: "failed_inner", reason: receipt.status === "success" ? innerFailureReason(receipt.logs, txId, record.resultHash, f.account) : null };
   }
   if (record.status === TxStatus.PENDING && receipt.status === "reverted") {
     return { kind: "reverted", reason: await replayRevert(hash, receipt.blockNumber) };
@@ -211,9 +216,9 @@ async function receiptIfMined(hash: Hash): Promise<TransactionReceipt | null> {
 }
 
 /** Reads a request record. The account only shows records to role holders, so it is read as the agent (FEEDBACK.md). */
-async function readRecord(txId: bigint) {
+async function readRecord(txId: bigint, f: Family) {
   return publicClient().readContract({
-    address: chain.account,
+    address: f.account,
     abi: bouncerAccountAbi,
     functionName: "getTransaction",
     args: [txId],
@@ -222,15 +227,15 @@ async function readRecord(txId: bigint) {
 }
 
 /** The request record's status (TxStatus). */
-export async function requestStatus(txId: bigint): Promise<number> {
-  return Number((await readRecord(txId)).status);
+export async function requestStatus(txId: bigint, f: Family = demoFamily()): Promise<number> {
+  return Number((await readRecord(txId, f)).status);
 }
 
 /** The payee allowlist enforced by the chain. Also role-gated, so it is read as the agent. */
-export async function payeeAllowlist(): Promise<Address[]> {
+export async function payeeAllowlist(f: Family = demoFamily()): Promise<Address[]> {
   const selector = toFunctionSelector("__bloxchain_attached_payment_recipient__()");
   const list = await publicClient().readContract({
-    address: chain.account,
+    address: f.account,
     abi: bouncerAccountAbi,
     functionName: "getFunctionWhitelistTargets",
     args: [selector],
@@ -297,9 +302,9 @@ function decodeRevertData(data: Hex): DecodedRevert | null {
  * On a FAILED inner call, EngineBlox emits the full revert data in `TxExecutionResult` and stores its keccak256 in
  * the record. Decode the event's data only if it matches the stored commitment.
  */
-function innerFailureReason(logs: readonly Log[], txId: bigint, resultHash: Hex): DecodedRevert | null {
+function innerFailureReason(logs: readonly Log[], txId: bigint, resultHash: Hex, account: Address): DecodedRevert | null {
   for (const log of logs) {
-    if (log.address.toLowerCase() !== chain.account.toLowerCase()) continue;
+    if (log.address.toLowerCase() !== account.toLowerCase()) continue;
     try {
       const ev = decodeEventLog({ abi: bouncerAccountAbi, data: log.data, topics: log.topics });
       if (ev.eventName === "TxExecutionResult" && ev.args.txId === txId && keccak256(ev.args.result) === resultHash) {

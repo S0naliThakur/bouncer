@@ -4,6 +4,7 @@ import { checkpoints, outcomeOf, paidAutomatically, type PaymentView } from "./v
 
 const base: PaymentView = {
   id: "x",
+  familyId: null,
   source: "public",
   state: "RECEIVED",
   lane: null,
