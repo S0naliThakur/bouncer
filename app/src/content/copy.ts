@@ -47,6 +47,31 @@ export const copy = {
         },
       ],
     },
+    builtWith: "Built on Bloxchain, ENS and Uniswap · live on Sepolia",
+    builtOn: {
+      title: "What each part does",
+      description: "Three protocols carry the guarantees. The assistant (Claude) only reads the message and is never trusted.",
+      items: (s: { guestParent: string; agentName: string }) => [
+        {
+          name: "Bloxchain",
+          role: "Who can be paid",
+          body: "Each account is a Bloxchain governed account. It checks every recipient against its on-chain allowlist when a payment is requested and again when it runs. The assistant can only request, a separate key approves and another submits; only the guardian's wallet can change the list.",
+          see: "The demo account on Etherscan",
+        },
+        {
+          name: "ENS",
+          role: "Who someone is and how they want to be paid",
+          body: `Each person is an ENS name under ${s.guestParent}, on an ENSv2 resolver only the guardian controls. Its records set their address, the currency they want and how much can go to them without asking. The assistant has its own name, ${s.agentName}, that anyone can check.`,
+          see: "The assistant's ENS profile",
+        },
+        {
+          name: "Uniswap",
+          role: "Paying in their currency",
+          body: "If someone wants mEURC, the Settlement contract swaps through a Uniswap v3 pool inside the approved transaction, so they receive exactly the amount owed. QuoterV2 prices it first; the pool and the worst rate are fixed by the account's guardian.",
+          see: "The Settlement contract on Etherscan",
+        },
+      ],
+    },
     who: {
       title: "Who it's for",
       items: [

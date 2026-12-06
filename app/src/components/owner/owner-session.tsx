@@ -76,7 +76,15 @@ function OwnerSignIn({ onSignedIn }: { onSignedIn: () => void }) {
             <span className="text-label text-ink-3">{t.noWallet}</span>
           ) : (
             connectors.map((c) => (
-              <Button key={c.uid} variant="primary" onClick={() => connect.mutate({ connector: c })}>
+              <Button
+                key={c.uid}
+                variant="primary"
+                onClick={() => {
+                  setError(null);
+                  // wagmi always lists its injected connector; with no extension installed, connecting fails instead.
+                  connect.mutate({ connector: c }, { onError: (e) => setError(String(e.name) === "ProviderNotFoundError" ? t.noWallet : e.message) });
+                }}
+              >
                 {t.connect(c.name)}
               </Button>
             ))
