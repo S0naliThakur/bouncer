@@ -26,6 +26,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Do not write AGENTS.md into the project on `next dev` / `next build`.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   // The deployment record is read from the repo root, one level above the app.
   outputFileTracingIncludes: { "/**": ["../deployments/sepolia.json"] },
   async headers() {
