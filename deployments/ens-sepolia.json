@@ -7,5 +7,9 @@
   "guestSubregistry": "0x3E8363b7448C961F9161eDF4AfC5Dd142d23c45d",
   "universalResolver": "0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe",
   "lookalikeDemoName": "alice-team.eth",
-  "decoyAddress": "0x74961f1123599D386A030D791Bc3832be42baB22"
+  "decoyAddress": "0x74961f1123599D386A030D791Bc3832be42baB22",
+  "resolverFactory": "0xDa70306C98E97eCe36F997a21368e53298572991",
+  "resolverImplementation": "0x115eb53F0c60696633855F90b138178Fb40b2b2C",
+  "memberRoleBitmap": "97433349568955200669315899115592731942240456704",
+  "memberExpiry": 1828022892
 }

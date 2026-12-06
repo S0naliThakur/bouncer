@@ -13,6 +13,8 @@ export const chain = {
   poolFee: deployment.poolFee,
   startBlock: BigInt(deployment.startBlock),
   quoterV2: getAddress(deployment.quoterV2),
+  swapRouter02: getAddress(deployment.swapRouter02),
+  familySetup: getAddress(deployment.familySetup),
 } as const;
 
 export const ensConfig = {
@@ -22,6 +24,13 @@ export const ensConfig = {
   resolver: getAddress(ens.resolver),
   guestSubregistry: getAddress(ens.guestSubregistry),
   universalResolver: getAddress(ens.universalResolver),
+  /** ENSv2 VerifiableFactory and OwnedResolver logic, as the ENS CLI uses them for `resolver deploy`. */
+  resolverFactory: getAddress(ens.resolverFactory),
+  resolverImplementation: getAddress(ens.resolverImplementation),
+  /** Roles a guardian gets on each family member's name (unregister, renew, set subregistry and resolver, admin). */
+  memberRoleBitmap: BigInt(ens.memberRoleBitmap),
+  /** Member names expire with their parent, team.getbouncer.eth. */
+  memberExpiry: BigInt(ens.memberExpiry),
 } as const;
 
 export const tokens: Record<Address, { symbol: string; decimals: number }> = {
@@ -33,6 +42,38 @@ export const tokens: Record<Address, { symbol: string; decimals: number }> = {
 export const limits = {
   dailyAutoCapUsd: "1000",
   slippageBps: 50n,
+} as const;
+
+/** Self-serve families: what each new family gets and how its setup is sent. */
+export const familyConfig = {
+  /** BouncerAccount's minimum time-lock; approvals by signature skip it. */
+  timelockSeconds: 86_400n,
+  /** Settlement may pull at most this much mUSDC, set once during setup (same as the demo family). */
+  settlementAllowanceUnits: 10_000_000_000n,
+  /** Starting test mUSDC sent to each new family from the broadcaster's float. */
+  fundingUnits: 1_000_000_000n,
+  /** Inner gas for a configuration step (DeployBouncer.CONFIG_GAS: the role batch needs well over 5M). */
+  configGas: 30_000_000n,
+  /**
+   * Gas for deploying a BouncerAccount. Its constructor registers every role and function schema and used 109.0M gas
+   * on a Sepolia fork, near Sepolia's ~200M block limit. Sent with a fixed limit because some RPCs refuse to estimate
+   * this much.
+   */
+  accountDeployGas: 125_000_000n,
+  /** Outer gas for submitting a step: the inner budget plus the account's own work. */
+  submitGas: 40_000_000n,
+  /** How long a guardian has to sign a prepared step. */
+  signatureWindowSeconds: 3_600,
+  receiptTimeoutMs: 90_000,
+  /** EngineBlox.TxStatus.COMPLETED. */
+  completedStatus: 5,
+  /** Roles the guardian gets on each member's resolver: all of them, as the ENS CLI grants an admin by default. */
+  resolverAdminRoles: BigInt("0x" + "1".repeat(64)),
+  /** Abuse limits: new families per visitor per day, and in total per day. */
+  perVisitorPerDay: 2,
+  /** Each new family costs ~110M gas of test ETH, so the daily total stays small. */
+  globalPerDay: 10,
+  membersPerFamilyPerDay: 10,
 } as const;
 
 /** Abuse budget for the public try endpoint: fixed windows, counted in Postgres. */
