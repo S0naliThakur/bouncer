@@ -14,7 +14,7 @@ Things we ran into while building Bouncer on Sepolia. Each one was found in a re
 **Problems and suggestions**
 
 1. **`BasicAccount` refuses attached payments.** It reverts `executeWithPayment` and refuses payee allowlist entries. We found this only when the first payment reverted. We deployed our own account extending `Account`, linked to the official library deployments. A note on the `BasicAccount` page, or an official variant with payments enabled, would save time.
-2. **The SDK has no wrapper for `executeWithPayment`,** although the function is in the shipped ABIs. We call it with viem and `@bloxchain/sdk/abi`.
+2. **The SDK has no wrapper for `executeWithPayment`,** although the function is in the shipped ABIs. We call it with viem, using ABIs compiled from our account contract, which extends `@bloxchain/contracts` 2.0.0.
 3. **Reading records needs a role.** `getTransaction` and `getFunctionWhitelistTargets` revert unless the caller holds a role, so the app has to read them as the agent's address. Worth stating in the docs, or a public read option for dashboards.
 4. **Plain ETH transfers: the docs and the contract disagree.** The Allowlists page says destinations are allowlist-checked; the contract says the native-transfer selector is "open … not whitelist-gated". We followed the contract and granted that permission to no role.
 5. **ERC-20 transfers are checked against the token, not the recipient.** A role allowed to call `transfer(address,uint256)` can pay anyone. The docs mention this, but it is the easiest way to undo the whole guarantee, so a louder warning would help.

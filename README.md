@@ -155,6 +155,11 @@ scripts/     helpers that load .env and send setup transactions
 - **More ways to ask:** a chat app or SMS, not just the web page.
 - **Agents paying agents.** The same door lets one organisation's agent pay another's: the name says how to be paid, the account says who may be.
 
+## How AI tools were used
+
+- **In the product:** Claude (Anthropic API) reads each payment message and turns it into a fixed schema ([`extractor.ts`](app/src/server/extractor.ts)). It is untrusted by design; the account decides who can be paid.
+- **In building it:** Claude Code was used as a coding assistant throughout: writing and refactoring code in `app/` and `contracts/`, tests, documentation, and recording and editing the demo video's screen capture. The idea, the choice of sponsors and architecture, review of every change, testing on Sepolia, and the video's narration are the author's.
+
 ## More
 
 - [SECURITY.md](SECURITY.md): what the chain enforces, what is app policy, which keys the server holds.
