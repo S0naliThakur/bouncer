@@ -80,6 +80,19 @@ export async function familyForGuardian(guardian: Address): Promise<Family | nul
   return { id: s.family.id, account: s.family.account as Address, settlement: s.family.settlement as Address, guardian: getAddress(guardian) };
 }
 
+/**
+ * The family whose account is `account`, for its public request page: the demo family, or a self-serve family once
+ * its setup is complete. Null for anything else, so requests can only reach a working account.
+ */
+export async function familyForAccount(account: Address): Promise<Family | null> {
+  const demo = demoFamily();
+  if (isAddressEqual(account, demo.account)) return demo;
+  const [f] = await db().select().from(families).where(sql`lower(${families.account}) = ${account.toLowerCase()}`);
+  const s = statusOf(f ?? null, await setupStepCount());
+  if (s.stage !== "ready") return null;
+  return { id: s.family.id, account: s.family.account as Address, settlement: s.family.settlement as Address, guardian: getAddress(s.family.guardian) };
+}
+
 export type CreateResult = { ok: true; family: Row } | { ok: false; reason: "exists" | "demo-owner" | "same-recovery" };
 
 /**

@@ -22,7 +22,7 @@ export function DeskSignIn() {
   return <OwnerSignIn onSignedIn={() => router.refresh()} />;
 }
 
-/** Connect an injected wallet and sign in as the treasury owner (SIWE). Only OWNER_ADDRESS is accepted server-side. */
+/** Connect an injected wallet and sign in as a guardian (SIWE). Any wallet may sign in; it then acts only for its own account. */
 function OwnerSignIn({ onSignedIn }: { onSignedIn: () => void }) {
   const { address, chainId, isConnected } = useConnection();
   const connectors = useConnectors();

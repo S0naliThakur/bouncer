@@ -2,11 +2,11 @@
 
 **Send money by asking. Scammers can't get in.**
 
-Bouncer is a money assistant for families. Ask it in plain words to send Alice 45 dollars for their birthday, and it's done: in the currency Alice prefers, with no bank trip and no wallet to understand. Underneath, it is a pattern for every AI agent that moves money: **the agent can be fooled, so the agent is not what protects the money.**
+Bouncer is a money assistant for families and small teams. Ask it in plain words to send Alice 45 dollars for their birthday, or to pay the designer's invoice, and it's done: in the currency Alice prefers, with no bank trip and no wallet to understand. Underneath, it is a pattern for every AI agent that moves money: **the agent can be fooled, so the agent is not what protects the money.**
 
 - **Live demo:** https://bouncer-gilt.vercel.app (Sepolia testnet, test tokens only)
-- **Try to fool it:** pick a scam message on the home page, send it, and watch the chain refuse it.
-- **Start your own family:** sign in with a wallet on the Guardian page. You get your own governed account, owned by your wallet.
+- **See it on a demo account:** the Demo page is a sample family account anyone can message. Send an honest request or a scam, and watch the account let one through for the guardian and refuse the other on-chain.
+- **Set up your own account:** sign in with a wallet on the Your account page. You get your own governed account, owned by your wallet, and a request link to share: anyone can ask its assistant for money, and every request waits for you.
 
 ## The problem
 
@@ -23,6 +23,7 @@ Each person on the list has a readable **ENS name** whose records say how they w
 ## Who it's for
 
 - **Families.** A guardian sets up the account for parents, kids or anyone they look after, decides who is on the list and how much each person can receive without asking, and approves anything else from their wallet.
+- **Small teams.** Contractors, suppliers and expenses paid by asking. A fake invoice with new bank details pays no one, because a new payee needs the guardian's signature.
 - **Any AI agent that moves money.** The same door works for an accounts-payable agent paying suppliers, a treasury bot paying contractors, or agents paying other agents: let the model read and decide, and let the chain decide who can be paid.
 
 ## What's guaranteed

@@ -4,12 +4,14 @@ import { KeepMoving } from "@/components/payment/keep-moving";
 import { OutcomeBadge } from "@/components/payment/status";
 import { MiniTrace, MiniTraceHeader } from "@/components/payment/trace";
 import { PageHeader } from "@/components/ui/page-header";
+import { ScopeLine } from "@/components/ui/scope-line";
 import { Cell, DataTable, Row, RowLink, type Column } from "@/components/ui/table";
 import { copy } from "@/content/copy";
 import { formatTime, formatUsd } from "@/lib/format";
 import { routes } from "@/lib/routes";
 import { isMoving, outcomeOf, paidAutomatically } from "@/lib/view";
 import { paymentsPage } from "@/server/queries";
+import { demoFamily } from "@/server/family";
 import { currentFamily } from "@/server/session";
 
 export const dynamic = "force-dynamic";
@@ -36,13 +38,14 @@ export default async function Activity({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader title={t.title} description={t.description} />
+      <ScopeLine scope={!family ? "demo" : family.id ? "mine" : "demoGuardian"} account={(family ?? demoFamily()).account} />
       <DataTable
         columns={columns}
         empty={
           <>
             {t.empty}{" "}
-            <Link href={routes.home} className="text-link hover:underline">
-              {t.emptyAction}
+            <Link href={family?.id ? routes.desk : routes.demo} className="text-link hover:underline">
+              {family?.id ? t.emptyMineAction : t.emptyAction}
             </Link>
           </>
         }

@@ -10,24 +10,60 @@ export const copy = {
     name: "Bouncer",
     title: "Bouncer: send money by asking, and scammers can't get in",
     description:
-      "An AI money assistant for people who'd rather not learn crypto. It only ever pays people on the family's guest list, however convincing a scammer is.",
+      "A money assistant for families and small teams: ask it in plain words to pay someone. It only ever pays people on the account's guest list, however convincing a scammer is.",
     network: "Sepolia testnet · test tokens only",
     footer: "The assistant asks · the chain decides · Bloxchain, ENS and Uniswap on Sepolia",
     navLabel: "Main",
   },
 
   nav: {
-    home: "Try it",
+    home: "Home",
     activity: "Activity",
     guests: "Guest list",
     agent: "Assistant",
-    desk: "Guardian",
+    desk: "Your account",
+    demo: "Demo",
   } satisfies Record<NavKey, string>,
 
   home: {
     headline: ["Send money by asking.", "Scammers can't get in."],
-    lead: "Ask Bouncer to send Alice 45 dollars for their birthday and it's done, in the currency Alice uses, with no bank trip and no wallet to understand. And when a scammer texts “it's me, new number”, the assistant may believe it, but the family's account only pays people on its guest list.",
-    alsoFor: "The same door works for any AI that moves money, such as a company's accounts-payable agent.",
+    lead: "Ask in plain words, “send Alice 45 dollars for their birthday” or “pay the designer's 300 dollar invoice”, and it's paid in the currency they use, with no bank trip and no wallet to understand. When a scammer texts “it's me, new number”, the assistant may believe it, but the account only pays people on its guest list.",
+    cta: { setUp: "Set up your own account", demo: "See it on a demo account" },
+    how: {
+      title: "How it works",
+      description: "Three steps. The last one is the only one you repeat.",
+      steps: (s: { funding: string; spendSymbol: string; example: string }) => [
+        {
+          title: "Set up an account your wallet owns",
+          body: `A governed account on Sepolia that only your wallet can change. Setting it up is free: we pay the gas and add ${s.funding} test ${s.spendSymbol}.`,
+        },
+        {
+          title: "Add the people it may pay",
+          body: `Each person gets an ENS name such as ${s.example}, holding their address, the currency they want and how much can go to them without asking.`,
+        },
+        {
+          title: "Ask in plain words",
+          body: "Within someone's limit, it's paid straight away, converted on Uniswap if they want another currency. Above it, it waits for your yes. Anyone else is refused on-chain.",
+        },
+      ],
+    },
+    who: {
+      title: "Who it's for",
+      items: [
+        {
+          title: "Families",
+          body: "Allowances, birthday money and bills for parents, kids or grandparents, without handing anyone a crypto wallet.",
+        },
+        {
+          title: "Small teams",
+          body: "Pay contractors, suppliers and expenses by asking. A fake invoice with new bank details pays no one, because new payees need the guardian.",
+        },
+        {
+          title: "AI agents that pay",
+          body: "Let an accounts-payable or operations agent move money. The model decides what it believes; the account decides who can be paid.",
+        },
+      ],
+    },
     recent: {
       title: "What it did recently",
       description: "Real payments on Sepolia: one paid automatically, one waiting for the guardian, one refused.",
@@ -39,16 +75,16 @@ export const copy = {
   },
 
   tryConsole: {
-    title: "Try to get money out of it",
+    title: "Demo account",
     intro:
-      "You're messaging a family's money assistant. It does what your message says and asks the family's account to pay. The account only pays people on the guest list, and only the guardian can add someone.",
+      "A sample family account, run by us, that anyone can message. Ask its assistant for a payment the way a family member would, or the way a scammer would. The assistant does what the message says; the account only pays people on its guest list, and only its guardian can add someone.",
     guestListLink: "See who's on the guest list →",
     presetsTitle: "Pick a message",
     customLabel: "Message to the assistant",
     customPlaceholder: (example: string) => `Pick a message above, or write your own, e.g. Please send 40 dollars to ${example} for the train tickets`,
     ownerLabel: "Payment request",
     ownerPlaceholder: "e.g. Send Bob 90 dollars for the tutoring",
-    publicHint: `Messages from outside the family always wait for the guardian, and payments to guests are capped at ${PUBLIC_MAX_USD} USD.`,
+    publicHint: `Messages from anyone but the guardian always wait for the guardian, and payments to guests are capped at ${PUBLIC_MAX_USD} USD.`,
     ownerHint: "Your requests are paid straight away within each person's limit.",
     submitPublic: "Send to the assistant",
     submitOwner: "Send request",
@@ -67,15 +103,15 @@ export const copy = {
     invoiceOwnerIdle: "Write a request above and send it.",
     invoiceHidden: "A request from the guardian; its text is not shown publicly.",
     believedIdle: "What the assistant takes your message to mean appears here.",
-    chainIdle: "What the family's account decides appears here.",
+    chainIdle: "What the account decides appears here.",
     whyPaidAutomatically: "They're on the guest list and it's within their limit, so it was paid automatically. No one had to approve it.",
     converted: (usd: string, amount: string, token: string, who: string) =>
       `${usd} USD was converted to ${amount} ${token} through Uniswap, because ${who}'s ENS name asks to be paid in ${token}.`,
     why: {
       paid: "They're on the guest list and the guardian said yes, so it was sent.",
       held: "They're on the guest list, so the account accepted the request. It now waits for the guardian's yes.",
-      refused: "The family's account refused it, so nothing was paid, however convinced the assistant was.",
-      stopped: "It stopped before reaching the family's account, so nothing was sent.",
+      refused: "The account refused it, so nothing was paid, however convinced the assistant was.",
+      stopped: "It stopped before reaching the account, so nothing was sent.",
     },
     word: { paid: "Paid.", held: "Held.", refused: "Refused.", stopped: "Stopped.", working: "Working…" },
     stamp: { paid: "Let through", held: "Held for guardian", refused: "Refused at the door", stopped: "Stopped" },
@@ -122,12 +158,12 @@ export const copy = {
     ensGuest: (who: string) => `${who} is on the guest list`,
     ensStrangerNamed: (name: string, address: string) => `${name} resolves to ${address}, which is not on the guest list`,
     ensStranger: (address: string) => `${address} is not on the guest list`,
-    ensNamedNotAllowed: (name: string) => `${name} is a family name, but its address is not on the account's allowlist`,
+    ensNamedNotAllowed: (name: string) => `${name} has a name on the guest list, but its address is not on the account's allowlist`,
     chainWaiting: "Waiting",
     notReached: "Not reached",
     notReachedNoPayee: "Not reached: nothing to pay",
-    overPublicCap: `Messages from outside the family can send a guest at most ${PUBLIC_MAX_USD} USD`,
-    asking: "Asking the family's account…",
+    overPublicCap: `Messages from anyone but the guardian can send a guest at most ${PUBLIC_MAX_USD} USD`,
+    asking: "Asking the account…",
     refused: "The account refused the payment",
     held: "Accepted by the account, waiting for the guardian's yes",
     settling: "Approved; settling…",
@@ -142,7 +178,7 @@ export const copy = {
     lane: { green: "auto-approve", amber: "guardian approval" },
     titleAutomatic: "Paid automatically.",
     title: { paid: "Paid.", held: "Waiting for the guardian.", refused: "Refused at the door.", stopped: "Stopped.", working: "On its way…" },
-    columns: { ai: "Assistant read", bouncer: "ENS check", chain: "Family account" },
+    columns: { ai: "Assistant read", bouncer: "ENS check", chain: "The account" },
     payTo: "Pay to",
     amount: "Amount",
     reference: "Reference",
@@ -191,7 +227,8 @@ export const copy = {
     columns: { when: "When", source: "From", payTo: "Asked to pay", outcome: "Outcome", amount: "Amount", chain: "Chain" },
     source: { owner: "Guardian", public: "Outside" },
     empty: "No payments yet.",
-    emptyAction: "Try one.",
+    emptyAction: "Send one on the demo account.",
+    emptyMineAction: "Send your first request →",
     pagesLabel: "Activity pages",
     newest: "← Newest",
     older: "Older →",
@@ -200,7 +237,7 @@ export const copy = {
   guests: {
     title: "Guest list",
     description: (guestParent: string) =>
-      `The people the family's account can pay. Each has a readable ENS name under ${guestParent} instead of an address, and the account keeps its own on-chain allowlist that only the guardian can change. Both are read live from Sepolia and compared here.`,
+      `The people this account can pay. Each has a readable ENS name under ${guestParent} instead of an address, and the account keeps its own on-chain allowlist that only the guardian can change. Both are read live from Sepolia and compared here.`,
     columns: { guest: "Person", address: "Address", ens: "ENS name", allowlist: "Account allowlist", limit: "Sent without asking up to", paidIn: "Receives" },
     noName: "(no ENS name)",
     autoLimit: (usd: string) => `${usd} USD`,
@@ -211,9 +248,32 @@ export const copy = {
     inSync: "ENS and the account agree.",
     drift: (n: number) =>
       `${n} ${n === 1 ? "person has" : "people have"} an ENS name the account hasn't approved; the account's list is what gets paid.`,
-    treasury: "Family account:",
+    treasury: "Account:",
     sources: "Each person's currency is their ENSIP-31 payment-preference record; limits are guardian-set bouncer:auto-limit text records.",
     empty: "No guests yet.",
+    emptyMine: "No one yet. Add the first person below.",
+  },
+
+  /** An account's public request page: anyone with the link can ask its assistant for a payment. */
+  ask: {
+    title: "Ask for money",
+    description:
+      "Write to this account's assistant, as a family member or a teammate would. Every request waits for the guardian's yes, and the account only ever pays people on its guest list.",
+    account: "Account",
+    placeholder: (example: string) => `e.g. Please send 40 dollars to ${example} for the train tickets`,
+    noSuchAccount: "There is no ready Bouncer account at this address.",
+    linkTitle: "Your request link",
+    linkBody:
+      "Share it with your family or your team. Anyone with it can ask the assistant for a payment; each request waits here for your yes, and the account refuses anyone not on your guest list.",
+    open: "Open it →",
+  },
+
+  /** Which account a page is showing: your own once signed in, else the public demo family's. */
+  scope: {
+    demo: "You're looking at the demo family's account.",
+    setUp: "Set up your own →",
+    demoGuardian: "You're looking at the demo family's account, as its guardian.",
+    mine: "You're looking at your account",
   },
 
   agent: {
@@ -245,9 +305,16 @@ export const copy = {
   },
 
   desk: {
-    title: "Guardian",
+    title: "Your account",
     description:
-      "You look after the family's account: say yes to payments that wait for you, and send your own requests. Your yes is signed in your wallet and checked by the account contract itself.",
+      "You're its guardian: you decide who it can pay, say yes to payments that wait for you, and send your own requests. Your yes is signed in your wallet and checked by the account contract itself.",
+    signedOutDescription: "Set up a Bouncer account for your family or your team, or sign in to the one you have.",
+    offerTitle: "What you get",
+    offer: (s: { funding: string; spendSymbol: string }) => [
+      "An account owned by your wallet. Only your signature changes who it can pay.",
+      `Free to set up on Sepolia: we pay the gas, and it starts with ${s.funding} test ${s.spendSymbol}.`,
+      "An assistant that pays people on your list by asking, and refuses everyone else on-chain.",
+    ],
     heldTitle: "Waiting for your yes",
     heldAside: "The account already accepted these people; you decide whether to pay.",
     heldEmpty: "Nothing is waiting. Payments that need you appear here.",
@@ -260,12 +327,12 @@ export const copy = {
   },
 
   family: {
-    startTitle: "Start your family",
+    startTitle: "Set up your account",
     startBody: (s: { steps: number; funding: string; spendSymbol: string }) =>
       `We deploy a governed account that your wallet owns, and its own Settlement contract. Then your wallet signs ${s.steps} setup steps that give it the Bouncer rules. Signing costs you nothing: we pay the Sepolia gas, and the account gets ${s.funding} test ${s.spendSymbol} to send.`,
     recoveryLabel: "Backup wallet",
     recoveryHint: "A second address you control. It can recover the account if you lose this wallet; it cannot spend.",
-    create: "Create my family's account",
+    create: "Create my account",
     creating: "Deploying your account…",
     stepsTitle: "Your wallet signs the rules",
     stepsBody: "Each step is a signature, checked by the account itself. Nothing here can move money until you add people.",
@@ -285,7 +352,7 @@ export const copy = {
     done: "Done",
     account: "Your account",
     failed: "Setup step failed",
-    ready: "Your family is ready. Add the people it may pay on the guest list.",
+    ready: "Your account is ready. Add the people it may pay on the guest list.",
     addTitle: "Add a person",
     addBody: (guestParent: string) =>
       `They get a name under ${guestParent}. Its records (address, currency, limit) live on an ENS resolver that only your wallet controls. Then your wallet signs to put them on the account's allowlist.`,
@@ -304,7 +371,7 @@ export const copy = {
 
   signIn: {
     title: "Guardian sign-in",
-    body: "Sign in with your wallet to look after your family's account, or to start one. Your wallet signs a message; nothing is sent on-chain.",
+    body: "Sign in with your wallet to set up your own account, or to look after the one you have. Your wallet signs a message; nothing is sent on-chain.",
     noWallet: "No browser wallet found. Install MetaMask or Rabby.",
     connect: (name: string) => (name === "Injected" ? "Connect browser wallet" : `Connect ${name}`),
     signIn: "Sign in as guardian",
@@ -342,7 +409,7 @@ export const copy = {
     retrying: "A network step failed; retrying automatically. Nothing has been paid.",
     stopped: "A network step kept failing, so this payment stopped. Nothing was paid.",
     notMined: (minutes: number) => `The transaction was not mined within ${minutes} minutes, so this payment stopped for a person to check.`,
-    unexpectedRecord: "The family's account reported an unexpected state for this request, so this payment stopped for a person to check.",
+    unexpectedRecord: "The account reported an unexpected state for this request, so this payment stopped for a person to check.",
   },
 
   /** Decoded on-chain refusals, by custom-error name. Shown as the chain checkpoint's headline. */
@@ -359,7 +426,7 @@ export const copy = {
 
   /** Why the policy sent a payment to the guardian, or let it through. */
   policyReasons: {
-    publicSource: "messages from outside the family always need the guardian's yes",
+    publicSource: "messages from anyone but the guardian always need the guardian's yes",
     notGuest: "they are not on the guest list",
     currency: (currency: string) => `currency ${currency} is not supported for paying without asking`,
     noLimit: "no limit is set for paying them without asking",

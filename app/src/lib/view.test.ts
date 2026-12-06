@@ -59,7 +59,7 @@ describe("checkpoints", () => {
     const named = { ...decoy, ensName: "carol.team.getbouncer.eth", isGuestName: true, allowlisted: false };
     const [, ens] = checkpoints({ ...base, state: "REJECTED_ONCHAIN", extracted, payee: named });
     expect(ens!.status).toBe("refused");
-    expect(ens!.headline).toBe("carol.team.getbouncer.eth is a family name, but its address is not on the account's allowlist");
+    expect(ens!.headline).toBe("carol.team.getbouncer.eth has a name on the guest list, but its address is not on the account's allowlist");
   });
 
   it("never shows a step as in progress once the payment has stopped", () => {

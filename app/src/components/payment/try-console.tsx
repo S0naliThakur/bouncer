@@ -20,8 +20,10 @@ const t = copy.tryConsole;
  * did. The public version offers ready-made messages that fill the box, to read or edit before sending; the guardian
  * version is a plain request form whose payments can be auto-approved.
  */
-export function TryConsole({ mode = "public" }: { mode?: "public" | "owner" }) {
+export function TryConsole({ mode = "public", account }: { mode?: "public" | "owner"; account?: string }) {
   const owner = mode === "owner";
+  // A request page for one account: no demo presets, and the message goes to that account.
+  const forAccount = !owner && account !== undefined;
   const [text, setText] = useState("");
   const [activePreset, setActivePreset] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export function TryConsole({ mode = "public" }: { mode?: "public" | "owner" }) {
       const res = await fetch(owner ? api.invoices : api.tryPayment, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text: body }),
+        body: JSON.stringify(forAccount ? { text: body, account } : { text: body }),
       });
       if (!res.ok) await throwApiError(res, t.failed);
       const data = (await res.json()) as { id?: string };
@@ -62,7 +64,7 @@ export function TryConsole({ mode = "public" }: { mode?: "public" | "owner" }) {
 
   return (
     <div className="space-y-6">
-      {!owner && (
+      {!owner && !forAccount && (
         <PresetList
           activeId={activePreset}
           disabled={submitting}
@@ -89,7 +91,7 @@ export function TryConsole({ mode = "public" }: { mode?: "public" | "owner" }) {
             setActivePreset(null);
           }}
           maxLength={owner ? instructionChars.ownerMax : instructionChars.publicMax}
-          placeholder={owner ? t.ownerPlaceholder : t.customPlaceholder(exampleGuest)}
+          placeholder={owner ? t.ownerPlaceholder : forAccount ? copy.ask.placeholder(exampleGuest) : t.customPlaceholder(exampleGuest)}
         />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Hint>{owner ? t.ownerHint : t.publicHint}</Hint>
@@ -102,7 +104,7 @@ export function TryConsole({ mode = "public" }: { mode?: "public" | "owner" }) {
 
       <div ref={resultRef} aria-live="polite" className="scroll-mt-4 space-y-3">
         {pollError && <Notice tone="hold">{pollError}</Notice>}
-        <VerdictCard payment={payment} instruction={payment?.instruction ?? sent} mode={mode} />
+        <VerdictCard payment={payment} instruction={payment?.instruction ?? sent} mode={forAccount ? "owner" : mode} />
       </div>
     </div>
   );

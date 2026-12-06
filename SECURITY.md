@@ -4,7 +4,7 @@ Bouncer runs on the Sepolia testnet with mock tokens. Nothing here holds real mo
 
 The idea in one line: **the AI can be fooled, so the AI is not what protects the money.** The assistant reads a message and asks the family's account to pay. The account, a Bloxchain governed account, decides on-chain whether that payment is allowed at all.
 
-Every family has its own account. The public demo family's account is run by the project; any guardian can create their own from the Guardian page, and that account is owned by the guardian's wallet, not by us.
+Every family or team has its own account. The public demo family's account is run by the project; any guardian can create their own from the Your account page, and that account is owned by the guardian's wallet, not by us.
 
 ## What the chain enforces
 
@@ -54,6 +54,7 @@ The demo family's owner and recovery keys are never given to the hosted app, and
 ## The app
 
 - **Guardian sign-in** uses Sign-In with Ethereum, in a sealed httpOnly cookie. Any wallet can sign in, and can then act only for its own family; the demo family's owner address acts for the demo family.
+- **Each account has a public request page** (`/ask/<account>`), the same as the home page's demo box: anyone can ask its assistant for a payment. These requests are never paid automatically: they wait for that account's guardian, are capped at 50 USD, and share the public message limits above. Only a set-up account accepts them.
 - **New families and new people cost gas**, so they are limited: 2 new families a day per visitor and 10 a day overall, and 10 new people a day per family.
 - **Public messages are limited** to 5 a minute and 30 a day per visitor, and 1,500 a day overall. Visitors are identified by a salted hash of their IP address; the IP itself is not stored.
 - **Guardian messages are not shown publicly.** Only what the assistant understood, and what the chain did, are shown.

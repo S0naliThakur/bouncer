@@ -3,6 +3,7 @@ import { AddressLink } from "@/components/payment/explorer-links";
 import { Check as CheckStatus } from "@/components/ui/badge";
 import { Check, Cross } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
+import { ScopeLine } from "@/components/ui/scope-line";
 import { Cell, DataTable, Row, type Column } from "@/components/ui/table";
 import { copy } from "@/content/copy";
 import { ensConfig } from "@/server/config";
@@ -43,8 +44,9 @@ export default async function Guests() {
   return (
     <>
       <PageHeader title={t.title} description={t.description(ensConfig.guestParent)} />
+      <ScopeLine scope={!mine ? "demo" : selfServe ? "mine" : "demoGuardian"} account={family.account} />
       <div className="space-y-3">
-        <DataTable columns={columns} empty={t.empty}>
+        <DataTable columns={columns} empty={selfServe ? t.emptyMine : t.empty}>
           {rows.map((r) => (
             <Row key={r.address}>
               <Cell className="font-medium">{r.name ?? <span className="text-ink-3">{t.noName}</span>}</Cell>

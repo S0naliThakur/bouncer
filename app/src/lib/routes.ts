@@ -6,15 +6,18 @@ export const routes = {
   guests: "/guests",
   agent: "/agent",
   desk: "/desk",
+  demo: "/demo",
   payment: (id: string) => `/payments/${id}`,
+  ask: (account: string) => `/ask/${account}`,
 } as const;
 
 export const navigation = [
   { key: "home", href: routes.home },
+  { key: "desk", href: routes.desk },
   { key: "activity", href: routes.activity },
   { key: "guests", href: routes.guests },
   { key: "agent", href: routes.agent },
-  { key: "desk", href: routes.desk },
+  { key: "demo", href: routes.demo },
 ] as const;
 
 export type NavKey = (typeof navigation)[number]["key"];
