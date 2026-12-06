@@ -10,6 +10,7 @@ import { formatTime, formatUsd } from "@/lib/format";
 import { routes } from "@/lib/routes";
 import { isMoving, outcomeOf, paidAutomatically } from "@/lib/view";
 import { paymentsPage } from "@/server/queries";
+import { currentFamily } from "@/server/session";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,9 @@ const columns: Column[] = [
 export default async function Activity({ searchParams }: { searchParams: Promise<{ before?: string | string[] }> }) {
   const { before } = await searchParams;
   const cursor = typeof before === "string" ? before : null;
-  const { rows, hasOlder } = await paymentsPage(PAGE_SIZE, cursor);
+  // A signed-in guardian sees their own family; everyone else sees the public demo family.
+  const family = await currentFamily();
+  const { rows, hasOlder } = await paymentsPage(PAGE_SIZE, cursor, family?.id ?? null);
   return (
     <>
       <PageHeader title={t.title} description={t.description} />

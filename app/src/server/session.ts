@@ -1,10 +1,12 @@
 import "server-only";
 import { getIronSession, type SessionOptions } from "iron-session";
 import { cookies } from "next/headers";
-import { isAddressEqual, type Address } from "viem";
+import type { Address } from "viem";
 import { env } from "./env";
+import type { Family } from "./family";
+import { familyForGuardian } from "./families";
 
-/** Owner session: Sign-In with Ethereum, for OWNER_ADDRESS only, in a sealed httpOnly cookie. */
+/** Guardian session: Sign-In with Ethereum, in a sealed httpOnly cookie. Any wallet may sign in; it then acts only for its own family. */
 export type SessionData = { nonce?: string; address?: Address; issuedAt?: number };
 
 const MAX_AGE_SECONDS = 8 * 60 * 60;
@@ -22,7 +24,13 @@ export async function session() {
   return getIronSession<SessionData>(await cookies(), options());
 }
 
-export async function isOwner(): Promise<boolean> {
-  const s = await session();
-  return Boolean(s.address && isAddressEqual(s.address, env().OWNER_ADDRESS as Address));
+/** The signed-in wallet, or null. */
+export async function signedInAddress(): Promise<Address | null> {
+  return (await session()).address ?? null;
+}
+
+/** The family the signed-in guardian acts for, once its setup is complete; null otherwise. */
+export async function currentFamily(): Promise<Family | null> {
+  const address = await signedInAddress();
+  return address ? familyForGuardian(address) : null;
 }

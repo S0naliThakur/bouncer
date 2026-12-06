@@ -1,15 +1,13 @@
 import { copy } from "@/content/copy";
 import { z } from "zod";
-import { isAddressEqual, type Address } from "viem";
 import { parseSiweMessage } from "viem/siwe";
-import { env } from "@/server/env";
 import { publicClient } from "@/server/chain";
 import { json, problem } from "@/server/http";
 import { session } from "@/server/session";
 
 const body = z.object({ message: z.string().max(2_000), signature: z.string().startsWith("0x") });
 
-/** Sign-In with Ethereum for the treasury owner only. */
+/** Sign-In with Ethereum. Any wallet may sign in; what it can then do is limited to its own family. */
 export async function POST(req: Request) {
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return problem(400, copy.api.signInShape);
@@ -27,10 +25,6 @@ export async function POST(req: Request) {
   if (!valid || !fields.address) {
     await s.save();
     return problem(401, copy.api.badSignature);
-  }
-  if (!isAddressEqual(fields.address, env().OWNER_ADDRESS as Address)) {
-    await s.save();
-    return problem(403, copy.api.ownerOnly);
   }
   s.address = fields.address;
   s.issuedAt = Date.now();

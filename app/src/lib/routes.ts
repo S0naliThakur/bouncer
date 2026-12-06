@@ -27,4 +27,8 @@ export const api = {
   approval: (id: string) => `/api/approvals/${id}`,
   authNonce: "/api/auth/nonce",
   authVerify: "/api/auth/verify",
+  family: "/api/family",
+  familySteps: "/api/family/steps",
+  familyMembers: "/api/family/members",
+  familyAllow: "/api/family/members/allow",
 } as const;

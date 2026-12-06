@@ -22,6 +22,19 @@ export function TextArea({ className, ...rest }: ComponentPropsWithoutRef<"texta
   );
 }
 
+/** Single-line input; mono, for addresses and amounts. */
+export function Input({ className, ...rest }: ComponentPropsWithoutRef<"input">) {
+  return (
+    <input
+      className={cx(
+        "w-full rounded-control border border-hairline-strong bg-surface px-3 py-2 font-mono text-label placeholder:text-ink-3 focus:border-ink focus:outline-none",
+        className,
+      )}
+      {...rest}
+    />
+  );
+}
+
 export function Hint({ children }: { children: ReactNode }) {
   return <p className="text-caption text-ink-3">{children}</p>;
 }
