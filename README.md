@@ -49,6 +49,16 @@ What is policy rather than chain: whether an allowed payment is paid automatical
 
 Every payment in the app's Activity page links to its own transactions.
 
+### Set up your own family or team (Sepolia, about two minutes)
+
+1. Open **Your account** on the [live demo](https://bouncer-gilt.vercel.app), connect a wallet and sign in (Sign-In with Ethereum).
+2. **Create the account.** The app deploys a Bloxchain governed account owned by your wallet, pays the gas and funds it with test mUSDC.
+3. **Sign the setup steps** in your wallet. Each one is an EIP-712 signature the account checks itself.
+4. **Add a person** on the Guest list: a name, their address, the currency they want and an automatic-pay limit. They get an ENS name under `team.getbouncer.eth` with those records, and the account adds their address to its on-chain allowlist.
+5. **Ask for a payment.** Within the limit it is paid straight away; anything else waits for your signed yes. Share your **request link** so others can ask too: their requests always wait for you.
+
+New accounts are rate-limited per visitor and per day, as they cost us testnet gas.
+
 ## How it works
 
 ```
